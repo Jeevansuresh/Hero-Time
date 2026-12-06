@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../analytics.dart';
+import '../awareness.dart';
 import '../store.dart';
 import '../theme.dart';
 import 'analytics_screen.dart';
@@ -31,7 +31,7 @@ class _RootShellState extends State<RootShell> {
   @override
   Widget build(BuildContext context) {
     final s = StoreScope.of(context);
-    final alert = s.habits.isNotEmpty && Analytics(s).biggestRisk != null;
+    final alert = s.habits.isNotEmpty && Awareness(s).fix.any((r) => r.severity >= 3);
     return PopScope(
       canPop: _tab == 0,
       onPopInvokedWithResult: (didPop, _) {

@@ -3,6 +3,9 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'awareness.dart';
+import 'coach.dart';
+import 'models.dart';
 import 'store.dart';
 
 /// Daily reminder. Instead of one repeating alarm we schedule the next 14 days as
@@ -12,7 +15,7 @@ class Reminders {
   static final _plugin = FlutterLocalNotificationsPlugin();
   static bool _ready = false;
   static Future<void> _queue = Future.value();
-  static const _days = 14;
+  static const _days = 7;
   static const _baseId = 100;
 
   static const _details = NotificationDetails(
@@ -25,15 +28,6 @@ class Reminders {
     ),
   );
 
-  static const _lines = [
-    'Two taps and your day is logged.',
-    "Don't let the Omnitrix time out.",
-    'Small days add up. Log this one.',
-    'The Omnitrix is charged. Time to log.',
-    'Quick check-in before bed?',
-    'Every green square is a mission complete.',
-    'Log it while you remember it.',
-  ];
 
   static Future<void> init() async {
     try {
@@ -108,8 +102,9 @@ class Reminders {
 
   static Future<void> _plan(AppStore s) async {
     if (!_ready) return;
-    for (var i = 0; i < _days; i++) {
-      await _plugin.cancel(_baseId + i);
+    // Clear both the old single daily reminder (100-113) and the new 3-a-day ones.
+    for (var id = _baseId; id < _baseId + _days * 3 + 14; id++) {
+      await _plugin.cancel(id);
     }
     final st = s.settings;
     if (!st.reminderOn || s.habits.isEmpty) return;
@@ -117,30 +112,38 @@ class Reminders {
     final mode = await _mode();
     final now = DateTime.now();
     for (var i = 0; i < _days; i++) {
-      final at = DateTime(now.year, now.month, now.day + i, st.hour, st.minute);
-      if (!at.isAfter(now)) continue;
-
-      String body;
-      if (i == 0) {
-        final pending = s.pendingToday;
-        if (pending.isEmpty && st.skipIfLogged) continue;
-        body = pending.isEmpty
-            ? 'All missions done today. Hero work. 💚'
-            : 'Still to log: ${pending.map((h) => h.name).join(', ')}';
-      } else {
-        body = _lines[(at.day + i) % _lines.length];
+      // Claude writes each day's three reminders (see Coach). The built-in lines are
+      // only used before the first AI brief arrives, e.g. no API key yet.
+      final day = DateTime(now.year, now.month, now.day + i);
+      final texts = Coach.brief.value?.remindersFor(dayKey(day)) ??
+          Awareness(s, salt: dayKey(day)).reminders(forToday: i == 0);
+      for (var slot = 0; slot < 3; slot++) {
+        final sl = st.slots[slot];
+        if (!sl.on) continue;
+        final at = DateTime(day.year, day.month, day.day, sl.hour, sl.minute);
+        if (!at.isAfter(now)) continue;
+        if (slot == 2 && i == 0 && st.skipIfLogged && s.pendingToday.isEmpty) continue;
+        final t = texts[slot];
+        await _plugin.zonedSchedule(
+          _baseId + i * 3 + slot,
+          t.title,
+          t.body,
+          // The absolute instant is correct in UTC, so no timezone lookup is needed.
+          tz.TZDateTime.from(at, tz.UTC),
+          NotificationDetails(
+            android: AndroidNotificationDetails(
+              'daily_reminder',
+              'Daily reminder',
+              channelDescription: 'Morning brief, midday check and night verdict',
+              importance: Importance.high,
+              priority: Priority.high,
+              styleInformation: BigTextStyleInformation(t.body),
+            ),
+          ),
+          androidScheduleMode: mode,
+          uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+        );
       }
-
-      // The absolute instant is correct in UTC, so no timezone lookup is needed.
-      await _plugin.zonedSchedule(
-        _baseId + i,
-        '⌚ It\'s hero time, ${st.petName}',
-        body,
-        tz.TZDateTime.from(at, tz.UTC),
-        _details,
-        androidScheduleMode: mode,
-        uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
-      );
     }
   }
 }

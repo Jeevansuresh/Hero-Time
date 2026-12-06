@@ -165,6 +165,31 @@ class _HabitEditorScreenState extends State<HabitEditorScreen> {
               ),
             ],
           ),
+          SectionLabel('Priority', trailing: Text('how hard the coach pushes', style: ui(11, color: AppColors.faint))),
+          Row(
+            children: [
+              for (final p in MissionPriority.values) ...[
+                if (p != MissionPriority.values.first) const SizedBox(width: 8),
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => setState(() => _h.priority = p),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        color: _h.priority == p ? color.withValues(alpha: .14) : AppColors.cardHi,
+                        border: Border.all(color: _h.priority == p ? color : AppColors.border, width: 1.3),
+                      ),
+                      child: Text(p.label,
+                          style: ui(13, weight: FontWeight.w700, color: _h.priority == p ? AppColors.text : AppColors.muted)),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
           SectionLabel(
             'Weekly goal',
             trailing: Text(

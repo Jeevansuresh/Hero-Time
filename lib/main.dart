@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'music.dart';
+import 'coach.dart';
 import 'notifications.dart';
 import 'sfx.dart';
 import 'widgets/character.dart';
@@ -23,6 +24,7 @@ Future<void> main() async {
   ));
 
   await Reminders.init();
+  await Coach.init();
   Sfx.warmUp();
   final store = AppStore();
   await store.load();
@@ -52,6 +54,7 @@ Future<void> main() async {
   runApp(StoreScope(store: store, child: const HeroTimeApp()));
 
   Reminders.reschedule(store);
+  Coach.refresh(store);
   if (store.settings.reminderOn) Reminders.requestPermission();
 }
 

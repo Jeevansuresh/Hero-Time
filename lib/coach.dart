@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -5,16 +6,35 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The AI coach: Claude Haiku writes the weekly debrief from numbers the app
-/// already worked out. Your API key is stored encrypted on this phone only.
+import 'awareness.dart';
+import 'models.dart';
+import 'notifications.dart';
+import 'store.dart';
+
+/// The AI scheduler: Claude reads the log and writes the Insights cards plus the
+/// three daily reminders for the next 7 days. Rewritten whenever the log changes.
+/// Your API key is stored encrypted on this phone and only sent to Anthropic.
 class Coach {
   static const model = 'claude-haiku-5-5';
+  static const days = 7;
   static const _keyName = 'claude_api_key';
   static const _storage = FlutterSecureStorage();
-  static final _cacheKey = 'debrief_v1';
+  static const _cacheKey = 'ai_brief_v1';
 
   static String? _key;
   static bool _loaded = false;
+
+  /// The latest brief Claude wrote (null until the first one arrives).
+  static final brief = ValueNotifier<Brief?>(null);
+
+  /// True while Claude is writing; [error] holds the last failure, if any.
+  static final busy = ValueNotifier<bool>(false);
+  static final error = ValueNotifier<String?>(null);
+
+  static Timer? _debounce;
+  static String? _inFlight;
+
+  // ---------------- key ----------------
 
   static Future<String?> apiKey() async {
     if (!_loaded) {
@@ -39,35 +59,7 @@ class Coach {
     }
   }
 
-  static const _system = '''You are the Omnitrix, the coach inside Hero Time, a Ben 10 themed habit app. Write the user's weekly debrief from the stats you are given.
-
-Voice: straight talk only. Talk like a close friend who calls him out: short, punchy sentences, plain words, a little humour is fine, "bro" at most once. Never insulting, never preachy.
-
-Rules:
-- The stats are everything the app knows: which missions were done or missed each day, notes on missed days, and tags. Use only numbers and facts that appear in them. Never mention mood, energy, weight, hours of sleep or anything else that isn't tracked.
-- "quit" missions count clean days, so a high number there is good.
-- Write rates as percentages (46%, not 0.46) and counts as "4 of 4".
-- Health statements stay general and accurate (for example: strength and muscle start to fade after a few weeks without training; eating the same while training less tends to add weight). No medical advice.
-- Quote the user's own "why it matters" when that mission is slipping.
-- Connections are patterns, not proof; say so briefly. If there are none, say what to keep logging instead.
-- Wins are only things that went well (on or above usual or target). If only one thing went well, give one win; never dress up a slip as a win.
-- Each line is about one mission; don't mix facts from different missions in one line.
-- Exactly one plan for next week: specific, small, doable, tied to what the stats show.
-- Keep every field short; this is read on a phone.''';
-
-  static const _schema = {
-    'type': 'object',
-    'additionalProperties': false,
-    'required': ['headline', 'wins', 'lacking', 'connection', 'stakes', 'plan'],
-    'properties': {
-      'headline': {'type': 'string', 'description': 'One sentence summing up the week.'},
-      'wins': {'type': 'array', 'items': {'type': 'string'}, 'description': '0-2 short lines on what went well.'},
-      'lacking': {'type': 'array', 'items': {'type': 'string'}, 'description': '1-3 short lines on what slipped, with numbers.'},
-      'connection': {'type': 'string', 'description': 'The most useful pattern from the connections list, in plain words.'},
-      'stakes': {'type': 'string', 'description': "What happens if the biggest slip continues, tied to the user's own why."},
-      'plan': {'type': 'string', 'description': 'One specific plan for next week.'},
-    },
-  };
+  // ---------------- HTTP ----------------
 
   static Future<http.Response> _post(String key, Map<String, dynamic> body) => http
       .post(
@@ -80,7 +72,7 @@ Rules:
         },
         body: jsonEncode(body),
       )
-      .timeout(const Duration(seconds: 90));
+      .timeout(const Duration(seconds: 120));
 
   static String _error(http.Response r) {
     try {
@@ -99,7 +91,8 @@ Rules:
     try {
       final r = await _post(key, {
         'model': model,
-        'max_tokens': 64,
+        'max_tokens': 1024,
+        'output_config': {'effort': 'low'},
         'messages': [
           {'role': 'user', 'content': 'Reply with the single word: ready'}
         ],
@@ -110,22 +103,182 @@ Rules:
     }
   }
 
-  /// Writes the debrief. Throws a readable message on failure.
-  static Future<Debrief> write(Map<String, dynamic> stats) async {
+  // ---------------- prompt ----------------
+
+  static const _system = '''You are the Omnitrix, the coach inside Hero Time, a Ben 10 themed habit app. From the user's log you write two things: the Insights screen, and the three phone reminders for each of the next 7 days.
+
+Voice: straight talk. Talk like a close friend who calls them out: short, punchy sentences, plain words, a little humour is fine. Use their name now and then. Never insulting, never preachy.
+
+Rules:
+- The facts you are given are everything the app knows: which missions were done (true), missed (false) or not logged (null) each day, notes on days, tags, each mission's priority and the user's own "why". Use only facts that appear there. Never invent mood, weight, hours of sleep or anything else that isn't tracked.
+- "quit" missions count clean days: true means they stayed clean, false means they gave in.
+- Priority decides how hard you push: Non-negotiable slips get the hardest line, Lighter ones a light touch.
+- Quote the user's "why" or today's note when it helps; quote it exactly.
+- Health statements stay general and accurate (for example: strength fades after a few weeks without training). No medical advice.
+- Each card is about one mission only.
+
+Insights:
+- verdict: the one-line read on today and one supporting line.
+- One card per mission, using its id. "headline" is the hard fact with numbers; "body" is what it costs them (if slipping) or what it is building (if going well); "act" is one specific thing to do today (empty string if the mission is going well).
+
+Reminders: for each day, day 0 = today, write
+- morning (sent early): the one thing to fix or protect that day, and a concrete move.
+- midday: hold the line on a temptation or the mission most at risk that afternoon.
+- night: log honestly (✓ or ✕), call out what's still open, and set up tomorrow.
+Days 1-6 are written now but sent later, so phrase them so they still hold whatever happens before then (e.g. "if the gym is ✕ again today, that's N days"). Vary the wording day to day; never repeat a line.
+Titles at most 40 characters; bodies at most 200 characters. Notifications are read on a lock screen.''';
+
+  static Map<String, dynamic> _schemaText(String what) => {'type': 'string', 'description': what};
+  static final Map<String, dynamic> _note = {
+    'type': 'object',
+    'additionalProperties': false,
+    'required': ['title', 'body'],
+    'properties': {'title': _schemaText('Notification title.'), 'body': _schemaText('Notification text.')},
+  };
+  static final Map<String, dynamic> _schema = {
+    'type': 'object',
+    'additionalProperties': false,
+    'required': ['verdict', 'cards', 'days'],
+    'properties': {
+      'verdict': {
+        'type': 'object',
+        'additionalProperties': false,
+        'required': ['title', 'body'],
+        'properties': {'title': _schemaText('One line on today.'), 'body': _schemaText('One supporting line.')},
+      },
+      'cards': {
+        'type': 'array',
+        'items': {
+          'type': 'object',
+          'additionalProperties': false,
+          'required': ['id', 'headline', 'body', 'act'],
+          'properties': {
+            'id': _schemaText('The mission id.'),
+            'headline': _schemaText('The hard fact, with numbers.'),
+            'body': _schemaText('What it costs, or what it is building.'),
+            'act': _schemaText('One thing to do today, or empty if on track.'),
+          },
+        },
+      },
+      'days': {
+        'type': 'array',
+        'description': 'Exactly 7 entries, day 0 = today.',
+        'items': {
+          'type': 'object',
+          'additionalProperties': false,
+          'required': ['morning', 'midday', 'night'],
+          'properties': {'morning': _note, 'midday': _note, 'night': _note},
+        },
+      },
+    },
+  };
+
+  /// Facts only: no wording from the app.
+  static Map<String, dynamic> facts(AppStore s) {
+    final a = Awareness(s);
+    final today = todayKey();
+    String day(int d) {
+      final t = dayDate(d);
+      return '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')} (${weekdayShort[t.weekday - 1]})';
+    }
+
+    return {
+      'name': s.settings.petName,
+      'today': day(today),
+      'reminder_times': [
+        for (final sl in s.settings.slots) '${sl.hour.toString().padLeft(2, '0')}:${sl.minute.toString().padLeft(2, '0')}${sl.on ? '' : ' (off)'}'
+      ],
+      'still_open_today': [for (final h in s.pendingToday) h.name],
+      'missions': [
+        for (final r in a.reads)
+          {
+            'id': r.h.id,
+            'name': r.h.name,
+            'kind': r.h.isQuit ? 'quit (true = stayed clean)' : 'build (true = done)',
+            'priority': r.h.priority.label,
+            'weekly_target': r.h.target,
+            if (r.h.why.trim().isNotEmpty) 'why': r.h.why.trim(),
+            'status': const ['going well', 'recovering', 'slipping', 'critical'][r.severity],
+            'current_done_streak': r.okRun,
+            'current_missed_streak': r.missRun,
+            'last_14_days': {
+              for (var d = today - 13; d <= today; d++)
+                day(d): () {
+                  final e = s.entry(r.h.id, d);
+                  if (e == null) return null;
+                  return {
+                    'done': e.done,
+                    if (e.note.trim().isNotEmpty) 'note': e.note.trim(),
+                    if (e.tags.isNotEmpty) 'tags': e.tags,
+                  };
+                }(),
+            },
+          },
+      ],
+    };
+  }
+
+  // ---------------- scheduling the rewrite ----------------
+
+  /// Loads the cached brief. Call once at startup.
+  static Future<void> init() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final raw = p.getString(_cacheKey);
+      if (raw != null) brief.value = Brief.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (e) {
+      debugPrint('Coach: reading cache failed: $e');
+    }
+  }
+
+  /// Asks Claude for a fresh brief a few seconds after the log stops changing.
+  /// Skips the call when the facts haven't changed since the last brief.
+  static void refresh(AppStore s, {bool force = false}) {
+    _debounce?.cancel();
+    _debounce = Timer(Duration(seconds: force ? 0 : 4), () => _run(s, force: force));
+  }
+
+  static Future<void> _run(AppStore s, {bool force = false}) async {
+    if (s.habits.isEmpty) return;
     final key = await apiKey();
-    if (key == null) throw 'Add your Claude API key in Settings first.';
+    if (key == null) {
+      error.value = null;
+      return;
+    }
+    final f = facts(s);
+    final sig = jsonEncode(f);
+    if (!force && (brief.value?.sig == sig || _inFlight == sig)) return;
+    _inFlight = sig;
+    busy.value = true;
+    try {
+      final b = await _write(key, f, sig);
+      brief.value = b;
+      error.value = null;
+      final p = await SharedPreferences.getInstance();
+      await p.setString(_cacheKey, jsonEncode(b.toJson()));
+      Reminders.reschedule(s);
+    } catch (e) {
+      error.value = '$e';
+      debugPrint('Coach: brief failed: $e');
+    } finally {
+      _inFlight = null;
+      busy.value = false;
+    }
+  }
+
+  static Future<Brief> _write(String key, Map<String, dynamic> f, String sig) async {
     http.Response r;
     try {
       r = await _post(key, {
         'model': model,
-        'max_tokens': 4000,
+        'max_tokens': 16000,
         'system': _system,
         'output_config': {
           'effort': 'medium',
           'format': {'type': 'json_schema', 'schema': _schema},
         },
         'messages': [
-          {'role': 'user', 'content': "This week's stats:\n${const JsonEncoder.withIndent(' ').convert(stats)}"}
+          {'role': 'user', 'content': 'The log:\n${const JsonEncoder.withIndent(' ').convert(f)}'}
         ],
       });
     } catch (_) {
@@ -134,72 +287,68 @@ Rules:
     if (r.statusCode != 200) throw _error(r);
     final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
     if (j['stop_reason'] == 'refusal') throw 'Claude declined to write this one. Try again later.';
+    if (j['stop_reason'] == 'max_tokens') throw 'Claude ran out of room. Try again.';
     final text = (j['content'] as List).cast<Map>().firstWhere((b) => b['type'] == 'text', orElse: () => {})['text'];
-    if (text is! String) throw 'Claude sent back an empty debrief. Try again.';
-    final d = Debrief.fromJson(jsonDecode(text) as Map<String, dynamic>, week: stats['week'] as String);
-    await _save(d);
-    return d;
-  }
-
-  // ---- cache: one debrief per week ----
-
-  static Future<Debrief?> cached() async {
-    final p = await SharedPreferences.getInstance();
-    final raw = p.getString(_cacheKey);
-    if (raw == null) return null;
-    try {
-      return Debrief.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  static Future<void> _save(Debrief d) async {
-    final p = await SharedPreferences.getInstance();
-    await p.setString(_cacheKey, jsonEncode(d.toJson()));
-  }
-
-  static Future<void> acceptPlan(Debrief d) async {
-    d.accepted = true;
-    await _save(d);
+    if (text is! String) throw 'Claude sent back an empty reply. Try again.';
+    return Brief.fromJson(jsonDecode(text) as Map<String, dynamic>, day: todayKey(), sig: sig);
   }
 }
 
-class Debrief {
-  Debrief({
-    required this.week,
-    required this.headline,
-    required this.wins,
-    required this.lacking,
-    required this.connection,
-    required this.stakes,
-    required this.plan,
-    this.accepted = false,
-  });
+typedef Note = ({String title, String body});
 
-  final String week, headline, connection, stakes, plan;
-  final List<String> wins, lacking;
-  bool accepted;
+class MissionCard {
+  MissionCard(this.headline, this.body, this.act);
+  final String headline, body, act;
+}
 
-  factory Debrief.fromJson(Map<String, dynamic> j, {String? week}) => Debrief(
-        week: week ?? (j['week'] ?? '') as String,
-        headline: (j['headline'] ?? '') as String,
-        wins: [for (final x in (j['wins'] as List? ?? const [])) '$x'],
-        lacking: [for (final x in (j['lacking'] as List? ?? const [])) '$x'],
-        connection: (j['connection'] ?? '') as String,
-        stakes: (j['stakes'] ?? '') as String,
-        plan: (j['plan'] ?? '') as String,
-        accepted: (j['accepted'] ?? false) as bool,
+class Brief {
+  Brief({required this.day, required this.sig, required this.verdict, required this.cards, required this.days});
+
+  /// The day (todayKey) this brief was written for; days[0] is that day.
+  final int day;
+  final String sig;
+  final Note verdict;
+  final Map<String, MissionCard> cards;
+  final List<List<Note>> days;
+
+  /// The three reminders for [d], or null if this brief doesn't cover it.
+  List<Note>? remindersFor(int d) {
+    final i = d - day;
+    return i >= 0 && i < days.length ? days[i] : null;
+  }
+
+  bool get isToday => day == todayKey();
+
+  static Note _n(Object? j) {
+    final m = (j as Map?) ?? const {};
+    return (title: '${m['title'] ?? ''}', body: '${m['body'] ?? ''}');
+  }
+
+  factory Brief.fromJson(Map<String, dynamic> j, {int? day, String? sig}) => Brief(
+        day: day ?? (j['day'] as num).toInt(),
+        sig: sig ?? (j['sig'] ?? '') as String,
+        verdict: _n(j['verdict']),
+        cards: {
+          for (final c in (j['cards'] as List? ?? const []).cast<Map>())
+            '${c['id']}': MissionCard('${c['headline'] ?? ''}', '${c['body'] ?? ''}', '${c['act'] ?? ''}'),
+        },
+        days: [
+          for (final d in (j['days'] as List? ?? const []).cast<Map>()) [_n(d['morning']), _n(d['midday']), _n(d['night'])],
+        ],
       );
 
   Map<String, dynamic> toJson() => {
-        'week': week,
-        'headline': headline,
-        'wins': wins,
-        'lacking': lacking,
-        'connection': connection,
-        'stakes': stakes,
-        'plan': plan,
-        'accepted': accepted,
+        'day': day,
+        'sig': sig,
+        'verdict': {'title': verdict.title, 'body': verdict.body},
+        'cards': [
+          for (final e in cards.entries) {'id': e.key, 'headline': e.value.headline, 'body': e.value.body, 'act': e.value.act}
+        ],
+        'days': [
+          for (final d in days)
+            {
+              for (final (i, k) in const ['morning', 'midday', 'night'].indexed) k: {'title': d[i].title, 'body': d[i].body}
+            }
+        ],
       };
 }

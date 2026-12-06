@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
+import 'coach.dart';
 import 'notifications.dart';
 import 'sfx.dart';
 import 'stats.dart';
@@ -171,6 +172,7 @@ class AppStore extends ChangeNotifier {
   void refresh() {
     notifyListeners();
     Reminders.reschedule(this);
+    Coach.refresh(this);
   }
 
   // ---------- custom heroes (stay on this phone, never in backups) ----------
@@ -279,6 +281,7 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
     _write();
     Reminders.reschedule(this);
+    Coach.refresh(this);
   }
 }
 

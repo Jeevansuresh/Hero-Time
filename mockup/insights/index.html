@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hero Time Insights</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #030504; --card: #0A0F0C; --cardHi: #111814; --border: #1B2620;
+    --text: #F2F6EF; --muted: #8E9C92; --faint: #55625A;
+    --lime: #C0D72D; --watch: #4CBF45; --danger: #FF5A5A; --warn: #FFB020; --empty: #141C17;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #000; color: var(--text); font-family: Inter, system-ui, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .app {
+    position: relative; max-width: 420px; min-height: 100vh; margin: 0 auto; overflow-x: clip;
+    background:
+      radial-gradient(120% 50% at 50% -10%, rgba(192,215,45,.10), transparent 60%),
+      linear-gradient(rgba(192,215,45,.025) 1px, transparent 1px) 0 0/22px 22px,
+      linear-gradient(90deg, rgba(192,215,45,.025) 1px, transparent 1px) 0 0/22px 22px,
+      var(--bg);
+  }
+  header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px;
+    padding: 14px 16px; background: linear-gradient(var(--bg) 70%, transparent); }
+  .icon-btn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--cardHi); border: 1px solid var(--border); }
+  header h1 { font: 700 15px Orbitron, sans-serif; letter-spacing: 3px; margin: 0; flex: 1; }
+  .sub { color: var(--muted); font-size: 12px; letter-spacing: .3px; }
+  main { padding: 0 16px 56px; }
+  .label { display: flex; align-items: center; gap: 10px; margin: 26px 0 12px;
+    font: 700 11px Inter; letter-spacing: 1.8px; text-transform: uppercase; color: var(--muted); }
+  .label::before { content: ''; width: 16px; height: 3px; border-radius: 2px; background: var(--lime); }
+  .label .r { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--faint); }
+  .panel { background: linear-gradient(180deg, var(--cardHi), var(--card)); border: 1px solid var(--border);
+    border-radius: 22px; padding: 16px; }
+
+  /* Briefing */
+  .brief { position: relative; overflow: hidden; border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
+    box-shadow: 0 0 40px rgba(255,90,90,.08); }
+  .brief .top { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .brief .who { font: 700 11px Orbitron; letter-spacing: 2px; color: var(--lime); }
+  .tone { margin-left: auto; display: flex; background: var(--bg); border: 1px solid var(--border); border-radius: 99px; padding: 3px; }
+  .tone button { border: 0; background: none; padding: 5px 10px; border-radius: 99px; font-size: 11px; font-weight: 600; color: var(--muted); }
+  .tone button.on { background: var(--lime); color: #0B0F05; }
+  .msg { padding: 14px 0; border-top: 1px solid var(--border); }
+  .msg:first-of-type { border-top: 0; padding-top: 4px; }
+  .msg h3 { margin: 0 0 6px; font-size: 16.5px; line-height: 1.3; }
+  .msg p { margin: 0; color: #C9D3CB; font-size: 13.5px; line-height: 1.55; }
+  .msg .facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+  .fact { font-size: 11.5px; font-weight: 600; padding: 4px 9px; border-radius: 99px; background: var(--bg); border: 1px solid var(--border); color: var(--muted); }
+  .fact b { color: var(--text); }
+  .fact.bad b { color: var(--danger); }
+  .stake { margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(255,90,90,.07);
+    border: 1px solid rgba(255,90,90,.2); font-size: 12.5px; line-height: 1.5; color: #F1C9C9; }
+  .stake b { color: var(--danger); font-weight: 700; letter-spacing: .3px; }
+  .actions { display: flex; gap: 8px; margin-top: 12px; }
+  .btn { border: 0; border-radius: 12px; padding: 10px 14px; font-weight: 700; font-size: 13px; }
+  .btn.primary { background: var(--lime); color: #0B0F05; }
+  .btn.ghost { background: var(--bg); border: 1px solid var(--border); color: var(--text); }
+  .sev { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; vertical-align: 1px; }
+
+  /* Week card */
+  .row { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--border); }
+  .row:first-child { border-top: 0; padding-top: 0; }
+  .row:last-child { padding-bottom: 0; }
+  .emoji { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-size: 18px; flex: none; }
+  .name { font-weight: 600; font-size: 14px; }
+  .meta { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .dots { display: flex; gap: 4px; margin-top: 7px; }
+  .dot { width: 14px; height: 14px; border-radius: 4px; background: var(--empty); display: grid; place-items: center; font-size: 9px; font-weight: 800; }
+  .dot.x { background: rgba(255,90,90,.18); color: var(--danger); }
+  .dot.today { outline: 1.5px solid rgba(242,246,239,.6); outline-offset: 1px; }
+  .score { margin-left: auto; text-align: right; flex: none; }
+  .score .n { font: 700 17px Orbitron; }
+  .delta { font-size: 11px; font-weight: 700; }
+  .up { color: var(--watch); } .down { color: var(--danger); } .flat { color: var(--faint); }
+
+  /* Watchlist */
+  .watch .row { cursor: pointer; }
+  .bar { height: 6px; border-radius: 6px; background: var(--empty); overflow: hidden; margin-top: 7px; position: relative; }
+  .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 6px; }
+  .bar u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text); opacity: .6; }
+  .pill { font-size: 10.5px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; padding: 4px 8px; border-radius: 99px; flex: none; }
+  .pill.bad { background: rgba(255,90,90,.12); color: var(--danger); }
+  .pill.warn { background: rgba(255,176,32,.12); color: var(--warn); }
+  .pill.ok { background: rgba(76,191,69,.12); color: var(--watch); }
+
+  /* Trend */
+  svg text { font-family: Inter; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11px; color: var(--muted); margin-top: 8px; }
+  .legend span::before { content: ''; display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: 3px; background: var(--c); }
+
+  /* Mission detail sheet */
+  .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.6); opacity: 0; pointer-events: none; transition: .25s; z-index: 20; }
+  .scrim.on { opacity: 1; pointer-events: auto; }
+  .sheet { position: fixed; left: 50%; bottom: 0; width: min(420px, 100%); max-height: 88vh; overflow: auto;
+    transform: translate(-50%, 100%); transition: transform .3s cubic-bezier(.2,.8,.2,1); z-index: 21;
+    background: var(--cardHi); border: 1px solid var(--border); border-radius: 26px 26px 0 0; padding: 10px 18px 32px; }
+  .sheet.on { transform: translate(-50%, 0); }
+  .handle { width: 40px; height: 4px; border-radius: 4px; background: var(--faint); margin: 4px auto 14px; }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 4px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 10px 12px; }
+  .kpi .v { font: 700 18px Orbitron; }
+  .kpi .k { font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
+  .note { font-size: 13px; padding: 9px 0; border-top: 1px solid var(--border); display: flex; gap: 10px; }
+  .note:first-child { border-top: 0; }
+  .note .d { color: var(--faint); width: 64px; flex: none; }
+  .why { width: 100%; background: var(--card); border: 1px solid var(--border); border-radius: 14px; color: var(--text);
+    padding: 12px; font: 13.5px/1.5 Inter; resize: none; }
+
+  /* Drawer */
+  .drawer { position: fixed; top: 0; bottom: 0; left: max(0px, calc(50% - 210px)); width: 280px; z-index: 31;
+    background: var(--card); border-right: 1px solid var(--border); transform: translateX(-24px); opacity: 0; visibility: hidden;
+    transition: transform .3s cubic-bezier(.2,.8,.2,1), opacity .2s, visibility 0s .3s;
+    padding: 22px 14px; display: flex; flex-direction: column; gap: 4px; }
+  .drawer.on { transform: none; opacity: 1; visibility: visible; transition-delay: 0s; }
+  .scrim.d { z-index: 30; }
+  .brand { display: flex; align-items: center; gap: 12px; padding: 4px 8px 22px; }
+  .logo { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+    background: radial-gradient(circle, #0B0F05 55%, #4CBF45 56% 64%, #1a1f1c 65%); box-shadow: 0 0 18px rgba(76,191,69,.5); }
+  .logo::after { content: ''; width: 16px; height: 18px; background: var(--lime); clip-path: polygon(0 0, 100% 0, 58% 50%, 100% 100%, 0 100%, 42% 50%); }
+  .brand b { font: 700 14px Orbitron; letter-spacing: 2.5px; color: var(--lime); }
+  .nav { display: flex; align-items: center; gap: 14px; padding: 13px 12px; border-radius: 14px; font-weight: 600; font-size: 14.5px; color: var(--muted); border: 0; background: none; text-align: left; }
+  .nav.on { background: rgba(192,215,45,.1); color: var(--text); }
+  .nav.on .ic { color: var(--lime); }
+  .nav .ic { width: 22px; text-align: center; }
+  .nav .badge { margin-left: auto; background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; border-radius: 99px; padding: 1px 7px; }
+  .drawer .foot { margin-top: auto; font-size: 11.5px; color: var(--faint); padding: 0 12px; line-height: 1.5; }
+
+  .debrief { border-color: color-mix(in srgb, var(--lime) 30%, var(--border)); box-shadow: 0 0 40px rgba(192,215,45,.07); }
+  .debrief h3 { margin: 12px 0 12px; font-size: 16.5px; line-height: 1.35; }
+  .dsec { padding: 10px 0; border-top: 1px solid var(--border); }
+  .dsec .k { font-size: 10.5px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; margin-bottom: 6px; }
+  .dsec p, .dsec li { margin: 0; font-size: 13.5px; line-height: 1.55; color: #C9D3CB; }
+  .dsec ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+  .aitag { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); margin-top: 10px; }
+  .conn { display: flex; gap: 14px; align-items: center; }
+  .conn .big { font: 700 22px Orbitron; min-width: 70px; text-align: center; }
+  .conn .t { font-size: 13.5px; line-height: 1.45; }
+  .conn .s { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+  .cmp { display: flex; gap: 6px; align-items: flex-end; justify-content: center; height: 44px; margin-top: 8px; }
+  .cmp i { width: 22px; border-radius: 6px 6px 3px 3px; display: block; }
+  .area { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
+  .area .n { width: 96px; font-weight: 600; font-size: 14px; }
+  .area .bar { flex: 1; margin: 0; height: 8px; }
+  .area .v { font: 700 14px Orbitron; width: 52px; text-align: right; }
+  .proto { text-align: center; font-size: 11px; color: var(--faint); padding: 10px 16px 0; }
+  .tags { display: grid; gap: 8px; }
+  .tagrow { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  .tagrow .n { width: 74px; color: var(--text); font-weight: 600; }
+  .tagrow .bar { flex: 1; margin: 0; height: 8px; }
+  .tagrow .c { width: 22px; text-align: right; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <button class="icon-btn" id="menu" aria-label="Open menu">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+    </button>
+    <div style="flex:1">
+      <h1>INSIGHTS</h1>
+      <div class="sub" id="dateline"></div>
+    </div>
+  </header>
+
+  <main>
+    <div class="proto">Prototype with sample data · only things the app already logs</div>
+
+    <div class="label">Omnitrix briefing <span class="r" id="briefCount"></span></div>
+    <section class="panel brief" id="brief"></section>
+
+    <div class="label">Sunday debrief <span class="r">written by AI</span></div>
+    <section class="panel debrief" id="debrief"></section>
+
+    <div class="label">Doing well · Lacking <span class="r">last 2 weeks vs your usual</span></div>
+    <section class="panel" id="sw"></section>
+
+    <div class="label">Connections <span class="r">how your missions affect each other</span></div>
+    <section id="conn"></section>
+
+    <div class="label">Gym split <span class="r">from your tags · 4 weeks</span></div>
+    <section class="panel" id="split"></section>
+
+    <div class="label">This week <span class="r" id="weekRange"></span></div>
+    <section class="panel" id="week"></section>
+
+    <div class="label">Consistency <span class="r">12 weeks</span></div>
+    <section class="panel" id="trend"></section>
+  </main>
+</div>
+
+<!-- Drawer -->
+<div class="scrim d" id="dscrim"></div>
+<nav class="drawer" id="drawer">
+  <div class="brand"><div class="logo"></div><b>HERO TIME</b></div>
+  <button class="nav"><span class="ic">◉</span>Today</button>
+  <button class="nav on"><span class="ic">▲</span>Insights <span class="badge" id="navBadge">1</span></button>
+  <button class="nav"><span class="ic">⌚</span>Omnitrix</button>
+  <button class="nav"><span class="ic">⚙</span>Settings</button>
+  <div class="foot">Everything here comes from your ✓ / ✕ log, notes and tags. The debrief is written by Claude Haiku from those numbers.</div>
+</nav>
+
+<!-- Mission detail -->
+<div class="scrim" id="sscrim"></div>
+<section class="sheet" id="sheet"></section>
+
+<script>
+/* ---------------- Sample log (12 weeks): only what the app stores ----------------
+   Per mission per day: done ✓ / missed ✕ / not logged, an optional note, optional tags. */
+const TODAY = new Date(2026, 10, 22); // Sun 22 Nov 2026
+const DAY = 864e5;
+const dayKey = d => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY);
+const today = dayKey(TODAY);
+const dateOf = k => new Date(k * DAY);
+const WD = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const wdOf = k => (dateOf(k).getUTCDay() + 6) % 7; // 0 = Mon
+const fmt = k => { const d = dateOf(k); return `${WD[wdOf(k)]} ${d.getUTCDate()} ${MON[d.getUTCMonth()]}`; };
+const weekStart = k => k - wdOf(k);
+
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const pick = a => a[Math.floor(rnd() * a.length)];
+
+const missions = [
+  { id: 'gym', name: 'Gym', emoji: '🏋️', color: '#3FA9FF', target: 4, kind: 'build',
+    tags: ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Legs', 'Core', 'Cardio'],
+    why: "I want to keep the muscle I've built and not slide back to 82 kg.",
+    stake: "Two to three weeks off and your strength starts sliding, then the muscle goes with it. Keep eating the same and the scale goes up instead." },
+  { id: 'sugar', name: 'No sugar', emoji: '🍬', color: '#FF6A1A', target: 6, kind: 'quit', tags: [] },
+  { id: 'sleep', name: 'Sleep well', emoji: '🌙', color: '#CFC8FF', target: 7, kind: 'build',
+    tags: ['7h+', '8h+', 'In bed by 12', 'No screens', 'Woke rested'] },
+  { id: 'scroll', name: 'No doomscrolling', emoji: '📵', color: '#5FB2D9', target: 7, kind: 'quit', tags: [] },
+  { id: 'eat', name: 'Eat clean', emoji: '🥗', color: '#3BE3B8', target: 7, kind: 'build',
+    tags: ['Under calories', 'High protein', 'Home cooked', 'No junk'] },
+];
+const M = Object.fromEntries(missions.map(m => [m.id, m]));
+const gymNotes = ['too tired after work', 'late meeting', 'skipped, lazy', 'slept badly', 'went out with friends', 'too tired'];
+const log = Object.fromEntries(missions.map(m => [m.id, {}]));
+const ok = (id, d) => log[id][d]?.ok === true;
+
+// Days are generated in order so missions can influence each other (that's what the
+// Connections section finds). Recent weeks: gym falls off a cliff.
+for (let ago = 83; ago >= 0; ago--) {
+  const d = today - ago, wd = wdOf(d);
+  const put = (id, p, extra = {}) => { if (ago === 0 && id !== 'sugar') return; if (rnd() < 0.06) return; log[id][d] = { ok: rnd() < p, note: '', tags: [], ...extra }; };
+  // No doomscrolling first (evening phone use)
+  put('scroll', ago > 28 ? 0.7 : 0.55);
+  // Sleep is worse on nights you doomscroll
+  const scrolled = log.scroll[d] && !log.scroll[d].ok;
+  put('sleep', scrolled ? 0.3 : 0.78);
+  // Gym: was ~4/week, now ~1/week; much likelier after a good night; Mondays dead
+  const slept = ok('sleep', d - 1);
+  let pg = ago > 21 ? 0.85 : ago > 10 ? 0.22 : 0.12;
+  pg *= slept ? 1.25 : 0.55; if (wd === 0) pg *= 0.05;
+  put('gym', Math.min(.95, pg));
+  // Eat clean collapses on non-gym days
+  put('eat', ok('gym', d) ? 0.82 : 0.45);
+  put('sugar', ago > 30 ? 0.8 : 0.9);
+  // Tags and notes
+  const g = log.gym[d];
+  if (g?.ok) g.tags = rnd() < .15 ? ['Legs', 'Core'] : pick([['Chest', 'Triceps'], ['Back', 'Biceps'], ['Shoulders', 'Core'], ['Chest', 'Shoulders'], ['Back', 'Cardio']]);
+  if (g && !g.ok && rnd() < .7) g.note = pick(gymNotes);
+  const e = log.eat[d];
+  if (e?.ok) e.tags = ['Home cooked', ...(rnd() < .35 ? ['High protein'] : []), ...(rnd() < .5 ? ['Under calories'] : [])];
+  const sl = log.sleep[d];
+  if (sl?.ok) sl.tags = rnd() < .5 ? ['7h+', 'In bed by 12'] : ['7h+'];
+}
+for (let ago = 0; ago < 6; ago++) if (log.gym[today - ago]) log.gym[today - ago].ok = false;
+log.gym[today - 6] = { ok: true, note: '', tags: ['Chest', 'Triceps'] };
+
+/* ---------------- Analysis (ports to Dart) ---------------- */
+const per = (id, from, to) => { let n = 0; for (let a = from; a <= to; a++) if (ok(id, today - a)) n++; return n / ((to - from + 1) / 7); };
+const r1 = x => (Math.round(x * 10) / 10).toString();
+function analyse(m) {
+  const recent = per(m.id, 0, 13), usual = per(m.id, 14, 55);
+  let since = null; for (let a = 0; a < 84; a++) if (ok(m.id, today - a)) { since = a; break; }
+  const wd = WD.map(() => ({ miss: 0, n: 0 }));
+  for (let a = 0; a < 56; a++) { const e = log[m.id][today - a]; if (!e) continue; const w = wdOf(today - a); wd[w].n++; if (!e.ok) wd[w].miss++; }
+  const worst = wd.map((x, i) => ({ i, r: x.n ? x.miss / x.n : 0, n: x.n })).filter(x => x.n >= 4).sort((a, b) => b.r - a.r)[0];
+  const ws = weekStart(today);
+  const thisWeek = [...Array(7)].map((_, i) => log[m.id][ws + i]);
+  const doneWeek = thisWeek.filter(e => e?.ok).length;
+  const lastWeek = [...Array(7)].map((_, i) => log[m.id][ws - 7 + i]).filter(e => e?.ok).length;
+  const drop = usual > 0 ? (usual - recent) / usual : 0;
+  let level = 'ok';
+  if (drop >= 0.4 || (since !== null && since >= 5 && m.target >= 3)) level = 'bad';
+  else if (drop >= 0.2) level = 'warn';
+  const weekly = [...Array(12)].map((_, w) => { const s = ws - 7 * (11 - w); let d = 0; for (let i = 0; i < 7; i++) if (ok(m.id, s + i)) d++; return Math.min(1, d / m.target); });
+  const notes = Object.entries(log[m.id]).filter(([, e]) => !e.ok && e.note).sort((a, b) => b[0] - a[0]);
+  return { m, recent, usual, since, wd, worst, thisWeek, doneWeek, lastWeek, drop, level, weekly, notes };
+}
+const A = missions.map(analyse);
+const AA = Object.fromEntries(A.map(a => [a.m.id, a]));
+
+// Connections: does mission X (same day or the day before) change how often you do mission Y?
+// Shown only with enough days on both sides and a big enough gap.
+function connections() {
+  const out = [];
+  for (const x of missions) for (const y of missions) {
+    if (x.id === y.id) continue;
+    for (const lag of [0, 1]) {
+      let yesN = 0, yesY = 0, noN = 0, noY = 0;
+      for (let a = 0; a < 56; a++) {
+        const d = today - a, ex = log[x.id][d - lag], ey = log[y.id][d];
+        if (!ex || !ey) continue;
+        if (ex.ok) { yesN++; if (ey.ok) yesY++; } else { noN++; if (ey.ok) noY++; }
+      }
+      if (yesN < 8 || noN < 8) continue;
+      const p1 = yesY / yesN, p0 = noY / noN;
+      if (Math.abs(p1 - p0) < 0.25) continue;
+      out.push({ x, y, lag, p1, p0, days: yesN + noN, gap: Math.abs(p1 - p0) });
+    }
+  }
+  // keep the strongest one per pair of missions
+  const best = {};
+  for (const c of out.sort((a, b) => b.gap - a.gap)) { const k = [c.x.id, c.y.id].sort().join(); if (!best[k]) best[k] = c; }
+  return Object.values(best).sort((a, b) => b.gap - a.gap).slice(0, 3);
+}
+const CONN = connections();
+const PH = { gym: ['go to the gym', 'skip the gym'], sugar: ['stay off sugar', 'have sugar'], sleep: ['sleep well', 'sleep badly'],
+  scroll: ['stay off your phone', 'doomscroll'], eat: ['eat clean', 'eat junk'] };
+const did = m => PH[m.id][0];
+const xOk = (m, yes) => `you ${PH[m.id][yes ? 0 : 1]}`;
+function connText(c) {
+  const when = c.lag ? `the day after ${xOk(c.x, c.p1 > c.p0)}` : `on days ${xOk(c.x, c.p1 > c.p0)}`;
+  const hi = Math.max(c.p1, c.p0), lo = Math.min(c.p1, c.p0);
+  return { lead: `You ${did(c.y)} <b>${Math.round(hi * 100)}%</b> of the time ${when}, vs ${Math.round(lo * 100)}% otherwise.`, ratio: (hi / Math.max(lo, .01)) };
+}
+
+// Gym split from tags (4 weeks)
+function split() {
+  const c = Object.fromEntries(M.gym.tags.map(t => [t, 0]));
+  for (let a = 0; a < 28; a++) for (const t of log.gym[today - a]?.tags || []) c[t]++;
+  return c;
+}
+const SPLIT = split();
+
+/* ---------------- The stats the AI gets (exactly what's computed above) ---------------- */
+const STATS = {
+  week: `${fmt(weekStart(today))} – ${fmt(today)}`,
+  missions: A.map(a => ({
+    name: a.m.name, kind: a.m.kind === 'quit' ? 'quit (a success is a clean day)' : 'build', target_per_week: a.m.target,
+    this_week: a.doneWeek, last_week: a.lastWeek, last_2_weeks_per_week: +r1(a.recent), usual_per_week: +r1(a.usual),
+    days_since_last_success: a.since,
+    worst_weekday: a.worst && a.worst.r >= .5 ? { day: WD[a.worst.i], miss_rate: Math.round(a.worst.r * 100) + '%' } : null,
+    recent_miss_notes: a.notes.slice(0, 6).map(([, e]) => e.note),
+    why_it_matters: a.m.why || null,
+  })),
+  connections: CONN.map(c => connText(c).lead.replace(/<\/?b>/g, '') + ` (${c.days} days)`),
+  gym_tags_last_4_weeks: SPLIT,
+};
+
+/* ---------------- Render ---------------- */
+const $ = id => document.getElementById(id);
+const C = { bad: 'var(--danger)', warn: 'var(--warn)', ok: 'var(--watch)' };
+$('dateline').textContent = `${fmt(today)} · week 47`;
+
+function renderBrief() {
+  const g = AA.gym, need = Math.max(0, g.m.target - g.doneWeek);
+  const items = [];
+  if (g.level !== 'ok') items.push({ level: g.level,
+    title: `Bro, you've been skipping the gym. A lot.`,
+    body: `You were doing ${r1(g.usual)} sessions a week. The last two weeks: ${r1(g.recent)}. It's been ${g.since} days since you last went. That's not a bad week, that's a trend.`,
+    facts: `<span class="fact bad">last 2 weeks <b>${r1(g.recent)}/wk</b></span><span class="fact">your usual <b>${r1(g.usual)}/wk</b></span><span class="fact bad">last session <b>${g.since} days ago</b></span>${g.worst && g.worst.r >= .5 ? `<span class="fact">misses <b>${Math.round(g.worst.r * 100)}% of ${WD[g.worst.i]}s</b></span>` : ''}`,
+    stake: g.m.stake, why: g.m.why,
+    plan: need > 1 ? `This week's ${g.m.target} is gone. Go tomorrow and reset.` : `${need} more session hits your target.`, cta: 'Plan tomorrow' });
+  const others = A.filter(a => a.m.id !== 'gym' && a.level === 'bad').sort((x, y) => y.drop - x.drop);
+  for (const a of others.slice(0, 1)) items.push({ level: a.level,
+    title: `${a.m.name} is sliding too`,
+    body: `${r1(a.recent)} a week lately against your usual ${r1(a.usual)}.${a.worst && a.worst.r >= .5 ? ` ${WD[a.worst.i]}s are the worst: you miss ${Math.round(a.worst.r * 100)}% of them.` : ''}`, facts: '', stake: '', why: '', plan: '', cta: '' });
+  const best = [...A].sort((x, y) => (y.recent - y.usual) - (x.recent - x.usual))[0];
+  if (best.recent > best.usual) items.push({ level: 'ok', title: `${best.m.name} is on fire. Keep it going.`, body: `${r1(best.recent)} a week lately, up from ${r1(best.usual)}.`, facts: '', stake: '', why: '', plan: '', cta: '' });
+  $('briefCount').textContent = `${items.length} things this week`;
+  $('navBadge').textContent = items.filter(i => i.level === 'bad').length;
+  $('brief').innerHTML = `<div class="top"><span class="who">⌚ OMNITRIX</span></div>` + items.map(i => `
+      <div class="msg">
+        <h3><span class="sev" style="background:${C[i.level]}"></span>${i.title}</h3>
+        <p>${i.body}</p>
+        ${i.facts ? `<div class="facts">${i.facts}</div>` : ''}
+        ${i.stake ? `<div class="stake"><b>WHAT'S AT STAKE</b><br>${i.stake}<br><span style="color:var(--muted)">You said: “${i.why}”</span></div>` : ''}
+        ${i.plan ? `<p style="margin-top:10px;color:var(--text);font-weight:600">→ ${i.plan}</p>` : ''}
+        ${i.cta ? `<div class="actions"><button class="btn primary" onclick="toast('A reminder would be set for tomorrow')">${i.cta}</button><button class="btn ghost" onclick="toast('Snoozed for 2 days')">Not now</button></div>` : ''}
+      </div>`).join('');
+}
+
+function renderDebrief() {
+  const d = DEBRIEF;
+  $('debrief').innerHTML = `
+    <span style="font:700 11px Orbitron;letter-spacing:2px;color:var(--lime)">⌚ WEEK 47</span>
+    <h3>${d.headline}</h3>
+    <div class="dsec"><div class="k up">Doing well</div><ul>${d.wins.map(x => `<li>${x}</li>`).join('')}</ul></div>
+    <div class="dsec"><div class="k down">Lacking</div><ul>${d.lacking.map(x => `<li>${x}</li>`).join('')}</ul></div>
+    <div class="dsec"><div class="k" style="color:#7FD4FF">Connection</div><p>${d.connection}</p></div>
+    <div class="dsec"><div class="k down">What's at stake</div><p>${d.stakes}</p></div>
+    <div class="dsec"><div class="k" style="color:var(--lime)">Your one plan</div><p style="color:var(--text);font-weight:600">${d.plan}</p>
+      <div class="actions"><button class="btn primary" onclick="toast('Added to next week')">Accept plan</button><button class="btn ghost" onclick="toast('Ask the coach would open here')">Ask the coach</button></div></div>
+    <div class="aitag">✦ Written by Claude Haiku from your log · about 0.1¢</div>`;
+}
+
+function renderSW() {
+  const ranked = [...A].sort((x, y) => (y.recent - y.usual) - (x.recent - x.usual));
+  const row = a => { const good = a.recent >= a.usual; return `<div class="row" onclick="openSheet('${a.m.id}')" style="cursor:pointer">
+      <div class="emoji" style="background:${a.m.color}22">${a.m.emoji}</div>
+      <div style="flex:1"><div class="name">${a.m.name}</div><div class="meta">${r1(a.recent)}/wk lately vs ${r1(a.usual)} usual · goal ${a.m.target}</div></div>
+      <div class="delta ${good ? 'up' : 'down'}" style="font-size:13px">${good ? '▲' : '▼'} ${Math.abs(Math.round((a.recent - a.usual) / Math.max(a.usual, .1) * 100))}%</div></div>`; };
+  $('sw').innerHTML = ranked.map(row).join('');
+}
+
+function renderConn() {
+  $('conn').innerHTML = (CONN.length ? CONN.map(c => {
+    const t = connText(c), hi = Math.max(c.p1, c.p0), lo = Math.min(c.p1, c.p0), col = c.y.color;
+    return `<div class="panel" style="margin-bottom:10px"><div class="conn">
+      <div><div class="big" style="color:${col}">${t.ratio >= 1.95 ? Math.round(t.ratio * 10) / 10 + '×' : '+' + Math.round((hi - lo) * 100) + '%'}</div>
+        <div class="cmp"><i style="height:${hi * 44}px;background:${col}"></i><i style="height:${lo * 44}px;background:#2A3A2E"></i></div></div>
+      <div><div class="t">${c.x.emoji} → ${c.y.emoji} &nbsp;${t.lead}</div><div class="s">${c.days} days in the last 8 weeks</div></div>
+    </div></div>`; }).join('') : `<div class="panel meta">Not enough data yet. Connections show up after a few weeks of logging.</div>`)
+    + `<div class="meta" style="margin:0 4px">Patterns, not proof. Each one needs at least 8 days on both sides.</div>`;
+}
+
+function renderSplit() {
+  const max = Math.max(...Object.values(SPLIT), 1);
+  const low = Object.entries(SPLIT).filter(([, n]) => n <= 1).map(([t]) => t);
+  $('split').innerHTML = `<div class="tags">${Object.entries(SPLIT).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<div class="tagrow"><span class="n">${t}</span>
+      <div class="bar"><i style="width:${n / max * 100}%;background:${n <= 1 ? 'var(--danger)' : 'var(--lime)'}"></i></div><span class="c ${n <= 1 ? 'down' : ''}">${n}</span></div>`).join('')}</div>
+    ${low.length ? `<div class="meta" style="margin-top:10px">${low.join(', ')}: ${low.length > 1 ? 'barely touched' : 'barely touched'} in 4 weeks.</div>` : ''}`;
+}
+
+function renderWeek() {
+  const ws = weekStart(today);
+  $('weekRange').textContent = `${fmt(ws).slice(4)} – ${fmt(ws + 6).slice(4)}`;
+  $('week').innerHTML = A.map(a => { const d = a.doneWeek - a.lastWeek; return `<div class="row" onclick="openSheet('${a.m.id}')" style="cursor:pointer">
+      <div class="emoji" style="background:${a.m.color}22">${a.m.emoji}</div>
+      <div style="flex:1"><div class="name">${a.m.name}</div>
+        <div class="dots">${a.thisWeek.map((e, i) => { const isT = ws + i === today; if (!e) return `<span class="dot ${isT ? 'today' : ''}"></span>`;
+          return e.ok ? `<span class="dot ${isT ? 'today' : ''}" style="background:${a.m.color}"></span>` : `<span class="dot x ${isT ? 'today' : ''}">✕</span>`; }).join('')}</div></div>
+      <div class="score"><div class="n">${a.doneWeek}<span style="color:var(--faint);font-size:12px">/${a.m.target}</span></div>
+        <div class="delta ${d > 0 ? 'up' : d < 0 ? 'down' : 'flat'}">${d > 0 ? '▲ ' + d : d < 0 ? '▼ ' + -d : '='} vs last wk</div></div></div>`; }).join('');
+}
+
+function lineChart(series, h = 130) {
+  const w = 360, pad = 8, n = series[0].v.length;
+  const x = i => pad + i * (w - 2 * pad) / (n - 1), y = v => h - 20 - v * (h - 34);
+  const grid = [0, .5, 1].map(v => `<line x1="0" x2="${w}" y1="${y(v)}" y2="${y(v)}" stroke="#1B2620" stroke-dasharray="${v === 1 ? '0' : '3 4'}"/><text x="${w}" y="${y(v) - 4}" text-anchor="end" font-size="9" fill="#55625A">${v * 100}%</text>`).join('');
+  const lines = series.map(s => `<polyline points="${s.v.map((v, i) => `${x(i)},${y(v)}`).join(' ')}" fill="none" stroke="${s.c}" stroke-width="${s.w || 2}" stroke-linejoin="round" stroke-linecap="round" opacity="${s.o || 1}"/><circle cx="${x(n - 1)}" cy="${y(s.v[n - 1])}" r="3.5" fill="${s.c}"/>`).join('');
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%">${grid}${lines}<text x="${pad}" y="${h - 4}" font-size="9" fill="#55625A">12 wks ago</text><text x="${w - pad}" y="${h - 4}" text-anchor="end" font-size="9" fill="#55625A">this week</text></svg>`;
+}
+function renderTrend() {
+  const overall = A[0].weekly.map((_, w) => A.reduce((s, a) => s + a.weekly[w], 0) / A.length);
+  const last4 = overall.slice(-4).reduce((a, b) => a + b) / 4, prev4 = overall.slice(-8, -4).reduce((a, b) => a + b) / 4;
+  $('trend').innerHTML = `<div style="display:flex;align-items:baseline;gap:10px"><div style="font:700 26px Orbitron">${Math.round(last4 * 100)}%</div>
+      <div class="${last4 >= prev4 ? 'up' : 'down'}" style="font-size:12.5px;font-weight:700">${last4 >= prev4 ? '▲' : '▼'} ${Math.abs(Math.round((last4 - prev4) * 100))} pts vs the month before</div></div>
+    <div class="meta" style="margin-bottom:8px">Weekly goals hit, all missions, last 4 weeks</div>
+    ${lineChart([{ v: overall, c: 'var(--lime)', w: 2.5 }, ...A.map(a => ({ v: a.weekly, c: a.m.color, w: 1.2, o: .35 }))])}
+    <div class="legend"><span style="--c:var(--lime)">All missions</span>${A.map(a => `<span style="--c:${a.m.color}">${a.m.name}</span>`).join('')}</div>`;
+}
+
+function openSheet(id) {
+  const a = AA[id], m = a.m;
+  const maxMiss = Math.max(...a.wd.map(x => x.n ? x.miss / x.n : 0), .01);
+  $('sheet').innerHTML = `<div class="handle"></div>
+    <div style="display:flex;align-items:center;gap:12px">
+      <div class="emoji" style="background:${m.color}22;width:46px;height:46px;font-size:22px">${m.emoji}</div>
+      <div><div style="font:700 18px Orbitron">${m.name}</div><div class="meta">Goal ${m.target} a week · <span class="pill ${a.level}" style="padding:2px 7px">${a.level === 'bad' ? 'Slipping' : a.level === 'warn' ? 'Watch' : 'Solid'}</span></div></div>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="v ${a.recent < a.usual ? 'down' : 'up'}">${r1(a.recent)}</div><div class="k">per wk lately</div></div>
+      <div class="kpi"><div class="v">${r1(a.usual)}</div><div class="k">your usual</div></div>
+      <div class="kpi"><div class="v ${a.since >= 5 ? 'down' : ''}">${a.since ?? '—'}<span style="font-size:11px">d</span></div><div class="k">since last</div></div>
+    </div>
+    <div class="label">Trend <span class="r">% of weekly goal</span></div>
+    <div class="panel" style="padding:12px">${lineChart([{ v: a.weekly, c: m.color, w: 2.5 }], 120)}</div>
+    <div class="label">When you miss <span class="r">last 8 weeks</span></div>
+    <div class="panel"><svg viewBox="0 0 360 110" width="100%">${a.wd.map((x, i) => {
+        const r = x.n ? x.miss / x.n : 0, bh = r / maxMiss * 60, bx = 10 + i * 50, hot = a.worst && a.worst.i === i && r >= .5;
+        return `<rect x="${bx}" y="${80 - bh}" width="34" height="${bh}" rx="6" fill="${hot ? 'var(--danger)' : '#2A3A2E'}"/><text x="${bx + 17}" y="${74 - bh}" text-anchor="middle" font-size="10" font-weight="700" fill="${hot ? '#FF5A5A' : '#8E9C92'}">${Math.round(r * 100)}%</text><text x="${bx + 17}" y="98" text-anchor="middle" font-size="10.5" fill="#8E9C92">${WD[i]}</text>`; }).join('')}</svg>
+      ${a.worst && a.worst.r >= .5 ? `<div class="meta" style="margin-top:4px">${WD[a.worst.i]}s are your weak spot. Plan those days on purpose.</div>` : ''}</div>
+    ${a.notes.length ? `<div class="label">Why you missed <span class="r">from your notes</span></div>
+      <div class="panel" style="padding:6px 16px">${a.notes.slice(0, 5).map(([d, e]) => `<div class="note"><span class="d">${fmt(+d).slice(0, 6)}</span>${e.note}</div>`).join('')}</div>` : ''}
+    ${m.why !== undefined ? `<div class="label">Why this matters to you</div><textarea class="why" rows="2">${m.why}</textarea>
+    <div class="meta" style="margin-top:6px">New field. The briefing quotes it back when ${m.name} slips.</div>` : ''}`;
+  $('sheet').classList.add('on'); $('sscrim').classList.add('on');
+}
+$('sscrim').onclick = () => { $('sheet').classList.remove('on'); $('sscrim').classList.remove('on'); };
+const openDrawer = on => { $('drawer').classList.toggle('on', on); $('dscrim').classList.toggle('on', on); };
+$('menu').onclick = () => openDrawer(true);
+$('dscrim').onclick = () => openDrawer(false);
+document.querySelectorAll('.nav').forEach(n => n.onclick = () => openDrawer(false));
+function toast(t) { const el = document.createElement('div'); el.textContent = t;
+  el.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111814;border:1px solid #2A3A2E;padding:12px 16px;border-radius:14px;font-size:13px;z-index:40;max-width:90%';
+  document.body.appendChild(el); setTimeout(() => el.remove(), 2200); }
+
+const DEBRIEF = {"headline": "Sugar held strong and sleep came back up, but gym collapsed and that's where the real risk is, bro.", "wins": ["No sugar: 6 of 6 clean days, one off last week's 7.", "Sleep well: 5 of 7 days, up from 3 of 7 last week."], "lacking": ["Gym: 1 of 4 target, and it's been 6 days since your last session. Misses are mostly \"too tired after work.\"", "Eat clean: 1 of 7, down from 5 of 7 last week, with Tue the worst day at 83% missed."], "connection": "Gym days line up with clean eating: 80% clean on gym days vs 44% otherwise. Phone-free days line up with better sleep: 69% vs 29%. These are patterns, not proof, but getting to the gym may help the rest of your week.", "stakes": "You said you want to keep the muscle you've built and not slide back to 82 kg. Strength and muscle start to fade after a few weeks without training, and eating the same while training less tends to add weight. You're at about 1 session a week, so that slide is already starting.", "plan": "Book two 30-minute gym sessions for Tuesday and Thursday, and include legs (0 sessions in the last 4 weeks) in one of them; if you're too tired, do 15 minutes instead of skipping."};
+renderBrief(); renderDebrief(); renderSW(); renderConn(); renderSplit(); renderWeek(); renderTrend();
+</script>
+</body>
+</html>

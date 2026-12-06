@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hero Time Brief</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #030504; --card: #0A0F0C; --cardHi: #111814; --border: #1B2620; --line2: #26342C;
+    --text: #F2F6EF; --muted: #8E9C92; --faint: #55625A; --green: #C0D72D; --watch: #4CBF45;
+    --red: #FF5A5A; --amber: #FFB020;
+    --orb: "Orbitron", "Segoe UI", Roboto, sans-serif;
+    --sans: "Inter", -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: #000; color: var(--text); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+  .phone { max-width: 420px; min-height: 100vh; margin: 0 auto; padding: 0 20px 110px; position: relative;
+    background: radial-gradient(120% 40% at 50% -6%, rgba(192,215,45,.10), transparent 60%),
+      linear-gradient(rgba(192,215,45,.025) 1px, transparent 1px) 0 0/22px 22px,
+      linear-gradient(90deg, rgba(192,215,45,.025) 1px, transparent 1px) 0 0/22px 22px, var(--bg); }
+  .top { padding: 18px 0 4px; }
+  .top h1 { margin: 0; font: 700 15px var(--orb); letter-spacing: 3px; }
+  .top .sub { color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+  .sec { display: flex; align-items: center; gap: 10px; margin: 28px 0 12px; font: 700 11px var(--sans); letter-spacing: 1.8px; color: var(--muted); }
+  .sec::before { content: ''; width: 16px; height: 3px; border-radius: 2px; background: var(--green); }
+  .sec.bad::before { background: var(--red); }
+  .sec .r { margin-left: auto; letter-spacing: 0; font-weight: 500; color: var(--faint); }
+  .panel { border-radius: 24px; padding: 18px; background: linear-gradient(180deg, #111814, #0A0F0C); border: 1px solid var(--border); }
+  .panel + .panel { margin-top: 12px; }
+
+  /* Verdict */
+  .verdict { margin-top: 16px; padding: 20px; border-color: rgba(255,90,90,.28);
+    background: radial-gradient(90% 120% at 100% 0%, rgba(255,90,90,.12), transparent 60%), linear-gradient(180deg, #131814, #0A0F0C); }
+  .verdict .k { font: 700 10px var(--sans); letter-spacing: 1.8px; color: var(--red); }
+  .verdict h2 { margin: 10px 0 0; font: 700 21px/1.3 var(--sans); letter-spacing: -.02em; }
+  .verdict p { margin: 10px 0 0; color: #C9D3CB; font-size: 14px; line-height: 1.5; }
+
+  /* Mission cards */
+  .mc { position: relative; }
+  .mc .head { display: flex; align-items: center; gap: 10px; }
+  .em { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; font-size: 19px; flex: none; }
+  .mc .nm { font-weight: 600; font-size: 14px; color: var(--muted); }
+  .chip { font: 700 9.5px var(--sans); letter-spacing: 1.2px; padding: 4px 8px; border-radius: 99px; margin-left: auto; white-space: nowrap; }
+  .chip.c { color: var(--red); background: rgba(255,90,90,.12); border: 1px solid rgba(255,90,90,.3); }
+  .chip.i { color: var(--amber); background: rgba(255,176,32,.1); border: 1px solid rgba(255,176,32,.28); }
+  .chip.l { color: var(--muted); background: rgba(255,255,255,.04); border: 1px solid var(--border); }
+  .mc h3 { margin: 14px 0 0; font: 800 19px/1.3 var(--sans); letter-spacing: -.02em; }
+  .mc .why { margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: #C9D3CB; }
+  .mc .do { margin-top: 12px; padding: 11px 13px; border-radius: 14px; background: rgba(0,0,0,.32); border: 1px solid var(--border);
+    font-size: 13.5px; line-height: 1.45; display: flex; gap: 9px; }
+  .mc .do b { color: var(--green); font-weight: 700; flex: none; }
+  .dots { display: flex; gap: 5px; margin-top: 14px; }
+  .dots div { flex: 1; text-align: center; font-size: 9.5px; color: var(--faint); }
+  .dots i { display: grid; place-items: center; height: 24px; border-radius: 8px; margin-top: 4px; font-style: normal; font-size: 11px; font-weight: 800; background: #141C17; color: var(--faint); }
+  .dots i.y { color: #0B0F05; }
+  .dots i.n { background: rgba(255,90,90,.15); color: var(--red); }
+  .mc.crit { border-color: rgba(255,90,90,.3); background: linear-gradient(180deg, rgba(255,90,90,.07), rgba(10,15,12,1) 55%); }
+  .mc.warn { border-color: rgba(255,176,32,.25); }
+  .mc.good h3 { font-size: 16.5px; }
+  .mc.good { border-color: rgba(192,215,45,.22); background: linear-gradient(180deg, rgba(192,215,45,.06), rgba(10,15,12,1) 60%); }
+
+  /* Notifications */
+  .nf { display: flex; gap: 12px; padding: 14px; border-radius: 22px; background: #1A1F1C; border: 1px solid #2A332D; }
+  .nf + .nf { margin-top: 10px; }
+  .nf .ic { width: 34px; height: 34px; border-radius: 50%; flex: none; display: grid; place-items: center; background: #0B0F05;
+    box-shadow: 0 0 0 1.5px #4CBF45; font-size: 15px; }
+  .nf .meta { font-size: 11.5px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  .nf .meta b { color: var(--text); font-weight: 600; }
+  .nf .t { font-weight: 700; font-size: 14px; margin-top: 4px; }
+  .nf .b { font-size: 13.5px; color: #D5DCD6; line-height: 1.45; margin-top: 3px; }
+  .slot { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 99px; font: 700 11px var(--orb); letter-spacing: .5px;
+    background: rgba(192,215,45,.1); color: var(--green); border: 1px solid rgba(192,215,45,.3); margin: 18px 0 8px; }
+  .note { font-size: 12px; color: var(--faint); line-height: 1.5; margin-top: 10px; }
+
+  .tabbar { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); bottom: 12px; width: min(340px, calc(100% - 40px));
+    display: grid; grid-template-columns: repeat(4, 1fr); padding: 4px; border-radius: 20px; background: rgba(10,15,12,.9);
+    border: 1px solid var(--line2); box-shadow: 0 10px 28px rgba(0,0,0,.55); backdrop-filter: blur(14px); }
+  .tab { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0 5px; border-radius: 16px; color: var(--faint);
+    font: 700 8.5px var(--sans); letter-spacing: .8px; }
+  .tab svg { width: 19px; height: 19px; }
+  .tab.on { background: rgba(192,215,45,.1); color: var(--green); }
+  .proto { text-align: center; font-size: 11px; color: var(--faint); padding-top: 12px; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="proto">Prototype · built from your real log (backup up to Sun 22 Nov)</div>
+  <div class="top"><h1>INSIGHTS</h1><div class="sub">Straight talk from your log. No charts.</div></div>
+
+  <section class="panel verdict" id="verdict"><div class="k">TODAY'S VERDICT</div><h2>Gym is the problem, Jeevan. Doomscrolling is next.</h2>
+     <p>Sugar is going well. Don't let the slips drag it down.</p></section>
+
+  <div class="sec bad">FIX THIS <span class="r" id="fixCount">4 things</span></div>
+  <div id="fix"><div class="panel mc crit">
+  <div class="head"><div class="em" style="background:#C0D72D22">🏋️</div><span class="nm">Gym</span><span class="chip c">NON-NEGOTIABLE</span></div>
+  <h3>12 days. Not one gym session, Jeevan.</h3>
+  <p class="why">Muscle you built over months goes in weeks. Strength is the first thing to slip.</p>
+  
+  <div class="do"><b>TODAY</b><span>Today, even 30 minutes. Pack the bag now.</span></div>
+  <div class="dots"><div>M<i class="n" style="">✕</i></div><div>T<i class="n" style="">✕</i></div><div>W<i class="n" style="">✕</i></div><div>T<i class="n" style="">✕</i></div><div>F<i class="n" style="">✕</i></div><div>S<i class="n" style="">✕</i></div><div>S<i class="n" style="">✕</i></div></div>
+</div><div class="panel mc crit">
+  <div class="head"><div class="em" style="background:#3FA9FF22">📵</div><span class="nm">No doomscrolling</span><span class="chip c">NON-NEGOTIABLE</span></div>
+  <h3>You failed doomscrolling 2 of the last 3 days, Jeevan.</h3>
+  <p class="why">Scrolling feels like a break. It isn't. It drains your mood, your focus and the time you said you'd spend on your goals. Only 4 clean days this week. Doomscrolling is never allowed.</p>
+  <p class="why" style="color:var(--muted);font-size:13px">You said: “It hurts my quality of life and my happiness, and it pulls me away from my goals.”</p>
+  <div class="do"><b>TODAY</b><span>Phone in another room for the first and last hour of today.</span></div>
+  <div class="dots"><div>M<i class="n" style="">✕</i></div><div>T<i class="y" style="background:#3FA9FF">✓</i></div><div>W<i class="y" style="background:#3FA9FF">✓</i></div><div>T<i class="y" style="background:#3FA9FF">✓</i></div><div>F<i class="n" style="">✕</i></div><div>S<i class="n" style="">✕</i></div><div>S<i class="y" style="background:#3FA9FF">✓</i></div></div>
+</div><div class="panel mc warn">
+  <div class="head"><div class="em" style="background:#FF5A4D22">🥗</div><span class="nm">Eat clean</span><span class="chip i">IMPORTANT</span></div>
+  <h3>Today's note says "Parrota". One slip is a mistake. Two is a habit.</h3>
+  <p class="why">Every junk meal pushes your fat-loss goal another day away.</p>
+  
+  <div class="do"><b>TODAY</b><span>Eat at home today. No outside food.</span></div>
+  <div class="dots"><div>M<i class="y" style="background:#FF5A4D">✓</i></div><div>T<i class="y" style="background:#FF5A4D">✓</i></div><div>W<i class="y" style="background:#FF5A4D">✓</i></div><div>T<i class="y" style="background:#FF5A4D">✓</i></div><div>F<i class="y" style="background:#FF5A4D">✓</i></div><div>S<i class="y" style="background:#FF5A4D">✓</i></div><div>S<i class="n" style="">✕</i></div></div>
+</div><div class="panel mc warn">
+  <div class="head"><div class="em" style="background:#4CBF4522">🌙</div><span class="nm">Sleep well</span><span class="chip l">LIGHTER</span></div>
+  <h3>Only 4 good nights out of the last 7, Jeevan. Every other night isn't a habit.</h3>
+  <p class="why">Short nights make every other mission harder.</p>
+  
+  <div class="do"><b>TODAY</b><span>Phone down by 11:30 tonight.</span></div>
+  <div class="dots"><div>M<i class="y" style="background:#4CBF45">✓</i></div><div>T<i class="n" style="">✕</i></div><div>W<i class="y" style="background:#4CBF45">✓</i></div><div>T<i class="n" style="">✕</i></div><div>F<i class="y" style="background:#4CBF45">✓</i></div><div>S<i class="n" style="">✕</i></div><div>S<i class="y" style="background:#4CBF45">✓</i></div></div>
+</div></div>
+
+  <div class="sec">KEEP GOING</div>
+  <div id="good"><div class="panel mc good">
+  <div class="head"><div class="em" style="background:#FF6A1A22">🍬</div><span class="nm">No sugar</span><span class="chip i">IMPORTANT</span></div>
+  <h3>Slipped yesterday, back on it today. That's the right reflex.</h3>
+  <p class="why">Your energy is steadier for it. Keep it clean.</p>
+  <div class="dots"><div>M<i class="y" style="background:#FF6A1A">✓</i></div><div>T<i class="y" style="background:#FF6A1A">✓</i></div><div>W<i class="y" style="background:#FF6A1A">✓</i></div><div>T<i class="y" style="background:#FF6A1A">✓</i></div><div>F<i class="y" style="background:#FF6A1A">✓</i></div><div>S<i class="n" style="">✕</i></div><div>S<i class="y" style="background:#FF6A1A">✓</i></div></div>
+</div></div>
+
+  <div class="sec">YOUR REMINDERS <span class="r">tomorrow</span></div>
+  <div id="notifs"><div class="slot">● 6:00 AM · MORNING BRIEF</div>
+  <div class="nf"><div class="ic">⌚</div><div style="min-width:0">
+    <div class="meta"><b>Hero Time</b> · 6:00 am</div>
+    <div class="t">⌚ Morning brief, Jeevan</div><div class="b">12 days. Not one gym session, Jeevan. Muscle you built over months goes in weeks. Today, even 30 minutes. Pack the bag now.</div></div></div><div class="slot">● 12:00 PM · MIDDAY CHECK</div>
+  <div class="nf"><div class="ic">⌚</div><div style="min-width:0">
+    <div class="meta"><b>Hero Time</b> · 12:00 pm</div>
+    <div class="t">⌚ Midday check</div><div class="b">You failed doomscrolling 2 of the last 3 days, Jeevan. Only 4 clean days this week. Doomscrolling is never allowed. Phone in another room for the first and last hour of today.</div></div></div><div class="slot">● 10:00 PM · NIGHT VERDICT</div>
+  <div class="nf"><div class="ic">⌚</div><div style="min-width:0">
+    <div class="meta"><b>Hero Time</b> · 10:00 pm</div>
+    <div class="t">⌚ Log your day, Jeevan</div><div class="b">5 missions still open. Be honest: ✓ or ✕. If the gym is ✕ again, that's 13 days. Phone out of the bedroom tonight. No scrolling in bed.</div></div></div></div>
+  <div class="note">Each reminder is written fresh from your log every time you open or log in the app. If you go quiet for a day, they still fire, using what you last logged.</div>
+
+  <nav class="tabbar">
+    <button class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>HOME</button>
+    <button class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>ANALYTICS</button>
+    <button class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 3.5h14L13.6 12 19 20.5H5L10.4 12z" fill="currentColor" fill-opacity=".18"/><path d="M3.5 3.5h17M3.5 20.5h17" stroke-linecap="round"/></svg>INSIGHTS</button>
+    <button class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>SETTINGS</button>
+  </nav>
+</div>
+
+
+</body>
+</html>

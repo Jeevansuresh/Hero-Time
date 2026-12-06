@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hero Time Brief</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #030504; --card: #0A0F0C; --cardHi: #111814; --border: #1B2620; --line2: #26342C;
+    --text: #F2F6EF; --muted: #8E9C92; --faint: #55625A; --green: #C0D72D; --watch: #4CBF45;
+    --red: #FF5A5A; --amber: #FFB020;
+    --orb: "Orbitron", "Segoe UI", Roboto, sans-serif;
+    --sans: "Inter", -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: #000; color: var(--text); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+  .phone { max-width: 420px; min-height: 100vh; margin: 0 auto; padding: 0 20px 110px; position: relative;
+    background: radial-gradient(120% 40% at 50% -6%, rgba(192,215,45,.10), transparent 60%),
+      linear-gradient(rgba(192,215,45,.025) 1px, transparent 1px) 0 0/22px 22px,
+      linear-gradient(90deg, rgba(192,215,45,.025) 1px, transparent 1px) 0 0/22px 22px, var(--bg); }
+  .top { padding: 18px 0 4px; }
+  .top h1 { margin: 0; font: 700 15px var(--orb); letter-spacing: 3px; }
+  .top .sub { color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+  .sec { display: flex; align-items: center; gap: 10px; margin: 28px 0 12px; font: 700 11px var(--sans); letter-spacing: 1.8px; color: var(--muted); }
+  .sec::before { content: ''; width: 16px; height: 3px; border-radius: 2px; background: var(--green); }
+  .sec.bad::before { background: var(--red); }
+  .sec .r { margin-left: auto; letter-spacing: 0; font-weight: 500; color: var(--faint); }
+  .panel { border-radius: 24px; padding: 18px; background: linear-gradient(180deg, #111814, #0A0F0C); border: 1px solid var(--border); }
+  .panel + .panel { margin-top: 12px; }
+
+  /* Verdict */
+  .verdict { margin-top: 16px; padding: 20px; border-color: rgba(255,90,90,.28);
+    background: radial-gradient(90% 120% at 100% 0%, rgba(255,90,90,.12), transparent 60%), linear-gradient(180deg, #131814, #0A0F0C); }
+  .verdict .k { font: 700 10px var(--sans); letter-spacing: 1.8px; color: var(--red); }
+  .verdict h2 { margin: 10px 0 0; font: 700 21px/1.3 var(--sans); letter-spacing: -.02em; }
+  .verdict p { margin: 10px 0 0; color: #C9D3CB; font-size: 14px; line-height: 1.5; }
+
+  /* Mission cards */
+  .mc { position: relative; }
+  .mc .head { display: flex; align-items: center; gap: 10px; }
+  .em { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; font-size: 19px; flex: none; }
+  .mc .nm { font-weight: 600; font-size: 14px; color: var(--muted); }
+  .chip { font: 700 9.5px var(--sans); letter-spacing: 1.2px; padding: 4px 8px; border-radius: 99px; margin-left: auto; white-space: nowrap; }
+  .chip.c { color: var(--red); background: rgba(255,90,90,.12); border: 1px solid rgba(255,90,90,.3); }
+  .chip.i { color: var(--amber); background: rgba(255,176,32,.1); border: 1px solid rgba(255,176,32,.28); }
+  .chip.l { color: var(--muted); background: rgba(255,255,255,.04); border: 1px solid var(--border); }
+  .mc h3 { margin: 14px 0 0; font: 800 19px/1.3 var(--sans); letter-spacing: -.02em; }
+  .mc .why { margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: #C9D3CB; }
+  .mc .do { margin-top: 12px; padding: 11px 13px; border-radius: 14px; background: rgba(0,0,0,.32); border: 1px solid var(--border);
+    font-size: 13.5px; line-height: 1.45; display: flex; gap: 9px; }
+  .mc .do b { color: var(--green); font-weight: 700; flex: none; }
+  .dots { display: flex; gap: 5px; margin-top: 14px; }
+  .dots div { flex: 1; text-align: center; font-size: 9.5px; color: var(--faint); }
+  .dots i { display: grid; place-items: center; height: 24px; border-radius: 8px; margin-top: 4px; font-style: normal; font-size: 11px; font-weight: 800; background: #141C17; color: var(--faint); }
+  .dots i.y { color: #0B0F05; }
+  .dots i.n { background: rgba(255,90,90,.15); color: var(--red); }
+  .mc.crit { border-color: rgba(255,90,90,.3); background: linear-gradient(180deg, rgba(255,90,90,.07), rgba(10,15,12,1) 55%); }
+  .mc.warn { border-color: rgba(255,176,32,.25); }
+  .mc.good h3 { font-size: 16.5px; }
+  .mc.good { border-color: rgba(192,215,45,.22); background: linear-gradient(180deg, rgba(192,215,45,.06), rgba(10,15,12,1) 60%); }
+
+  /* Notifications */
+  .nf { display: flex; gap: 12px; padding: 14px; border-radius: 22px; background: #1A1F1C; border: 1px solid #2A332D; }
+  .nf + .nf { margin-top: 10px; }
+  .nf .ic { width: 34px; height: 34px; border-radius: 50%; flex: none; display: grid; place-items: center; background: #0B0F05;
+    box-shadow: 0 0 0 1.5px #4CBF45; font-size: 15px; }
+  .nf .meta { font-size: 11.5px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  .nf .meta b { color: var(--text); font-weight: 600; }
+  .nf .t { font-weight: 700; font-size: 14px; margin-top: 4px; }
+  .nf .b { font-size: 13.5px; color: #D5DCD6; line-height: 1.45; margin-top: 3px; }
+  .slot { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 99px; font: 700 11px var(--orb); letter-spacing: .5px;
+    background: rgba(192,215,45,.1); color: var(--green); border: 1px solid rgba(192,215,45,.3); margin: 18px 0 8px; }
+  .note { font-size: 12px; color: var(--faint); line-height: 1.5; margin-top: 10px; }
+
+  .tabbar { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); bottom: 12px; width: min(340px, calc(100% - 40px));
+    display: grid; grid-template-columns: repeat(4, 1fr); padding: 4px; border-radius: 20px; background: rgba(10,15,12,.9);
+    border: 1px solid var(--line2); box-shadow: 0 10px 28px rgba(0,0,0,.55); backdrop-filter: blur(14px); }
+  .tab { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0 5px; border-radius: 16px; color: var(--faint);
+    font: 700 8.5px var(--sans); letter-spacing: .8px; }
+  .tab svg { width: 19px; height: 19px; }
+  .tab.on { background: rgba(192,215,45,.1); color: var(--green); }
+  .proto { text-align: center; font-size: 11px; color: var(--faint); padding-top: 12px; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="proto">Prototype · built from your real log (backup up to Sun 22 Nov)</div>
+  <div class="top"><h1>INSIGHTS</h1><div class="sub">Straight talk from your log. No charts.</div></div>
+
+  <section class="panel verdict" id="verdict"></section>
+
+  <div class="sec bad">FIX THIS <span class="r" id="fixCount"></span></div>
+  <div id="fix"></div>
+
+  <div class="sec">KEEP GOING</div>
+  <div id="good"></div>
+
+  <div class="sec">YOUR REMINDERS <span class="r">tomorrow</span></div>
+  <div id="notifs"></div>
+  <div class="note">Each reminder is written fresh from your log every time you open or log in the app. If you go quiet for a day, they still fire, using what you last logged.</div>
+
+  <nav class="tabbar">
+    <button class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>HOME</button>
+    <button class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>ANALYTICS</button>
+    <button class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 3.5h14L13.6 12 19 20.5H5L10.4 12z" fill="currentColor" fill-opacity=".18"/><path d="M3.5 3.5h17M3.5 20.5h17" stroke-linecap="round"/></svg>INSIGHTS</button>
+    <button class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>SETTINGS</button>
+  </nav>
+</div>
+
+<script>
+/* ===================== Your real log (from the backup you sent) ===================== */
+const NAME = 'Jeevan';
+const TODAY = 20779; // Sun 22 Nov (the last day in the backup)
+const missions = [
+  { id: 'sugar', name: 'No sugar', emoji: '🍬', kind: 'quit', target: 6, color: '#FF6A1A', priority: 'important' },
+  { id: 'gym', name: 'Gym', emoji: '🏋️', kind: 'build', target: 4, color: '#C0D72D', priority: 'critical' },
+  { id: 'sleep', name: 'Sleep well', emoji: '🌙', kind: 'build', target: 7, color: '#4CBF45', priority: 'lighter' },
+  { id: 'quit', name: 'No doomscrolling', emoji: '📵', kind: 'quit', target: 7, color: '#3FA9FF', priority: 'critical',
+    why: 'It hurts my quality of life and my happiness, and it pulls me away from my goals.' },
+  { id: 'eat', name: 'Eat clean', emoji: '🥗', kind: 'build', target: 6, color: '#FF5A4D', priority: 'important' },
+];
+const ENTRIES = [["sleep",20769,1],["sleep",20768,1],["sugar",20768,0],["gym",20768,0],["quit",20768,0],["eat",20768,0],["sugar",20769,1],["quit",20769,1],["eat",20769,1],["sugar",20770,1],["gym",20769,0],["eat",20770,1],["quit",20770,1],["sleep",20770,1],["gym",20770,0],["quit",20771,0],["sleep",20771,0],["gym",20771,0],["eat",20771,1],["sugar",20771,1],["sleep",20772,1],["sugar",20772,0],["gym",20772,0],["quit",20772,1],["eat",20772,1],["sugar",20773,1],["gym",20773,0],["sleep",20773,1],["quit",20773,0],["eat",20773,1],["sugar",20774,1],["gym",20774,0],["sleep",20774,0],["quit",20774,1],["eat",20774,1],["sugar",20775,1],["gym",20775,0],["sleep",20775,1],["quit",20775,1],["eat",20775,1],["sugar",20776,1],["gym",20776,0],["sleep",20776,0],["eat",20776,1],["sugar",20777,1],["gym",20777,0],["sleep",20777,1],["quit",20777,0],["quit",20776,1],["eat",20777,1],["eat",20778,1],["quit",20778,0],["sleep",20779,1],["sleep",20778,0],["gym",20778,0],["sugar",20778,0],["sugar",20779,1],["gym",20779,0],["quit",20779,1],["eat",20779,0,"Parrota"]];
+const log = {}; for (const [h, d, ok, n] of ENTRIES) (log[h] ||= {})[d] = { ok: !!ok, note: n || '' };
+const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const wdOf = d => (new Date(d * 864e5).getUTCDay() + 6) % 7;
+
+/* ===================== What each kind of mission costs you, and what to do ===================== */
+const KINDS = {
+  gym: { match: /gym|workout|train|lift|run|exercise|sport/i,
+    cost: ['Muscle you built over months goes in weeks. Strength is the first thing to slip.', "Skip long enough and you're not maintaining anymore. You're starting over."],
+    gain: ["That's how muscle actually gets built.", 'Strength is stacking. Don\'t hand it back.'],
+    act: ['Today, even 30 minutes. Pack the bag now.', 'Go before the day gets loud. Excuses get stronger after 6 pm.'] },
+  eat: { match: /eat|food|diet|clean|junk|meal/i,
+    cost: ["Body fat doesn't move on junk food. You can't out-train a bad plate.", 'Every junk meal pushes your fat-loss goal another day away.'],
+    gain: ['This is the work that actually moves body fat.', 'Clean plates, quiet wins. Keep stacking them.'],
+    act: ['Decide lunch now, before hunger decides for you.', 'Eat at home today. No outside food.'] },
+  sugar: { match: /sugar|sweet|dessert|soda/i,
+    cost: ['Sugar crashes wreck your energy and your mood, and the cravings come back stronger.', "That sugar is why you feel flat, and why the fat isn't moving."],
+    gain: ['Cravings get weaker with every clean day.', 'Your energy is steadier for it. Keep it clean.'],
+    act: ['No "just one". Not today.', 'When the craving hits, drink water and wait ten minutes.'] },
+  sleep: { match: /sleep|bed|rest/i,
+    cost: ["Bad sleep makes tomorrow's gym harder and tomorrow's cravings stronger.", 'Short nights make every other mission harder.'],
+    gain: ['Good sleep is quietly carrying everything else.'],
+    act: ['Phone down by 11:30 tonight.'], night: 'Phone down by 11:30. Sleep is what makes tomorrow work.' },
+  scroll: { match: /scroll|phone|instagram|social|reels|screen/i,
+    cost: ['Doomscrolling is never allowed. Every hour on it is an hour stolen from your goals, and you come out of it less happy, not more.',
+      "Scrolling feels like a break. It isn't. It drains your mood, your focus and the time you said you'd spend on your goals.",
+      "That scrolling isn't rest. It's the thing making your days feel worse and keeping your goals out of reach."],
+    gain: ['Your focus is coming back, and so is your time. Protect it.', 'Clean days are the days you actually move toward your goals. Keep stacking them.'],
+    act: ['Phone in another room for the first and last hour of today.', 'Delete the app for today if you have to.'],
+    night: 'Phone out of the bedroom tonight. No scrolling in bed.' },
+};
+const kindOf = m => Object.keys(KINDS).find(k => KINDS[k].match.test(m.name)) || null;
+const pick = (arr, salt) => arr[(TODAY + salt) % arr.length];
+const PRI = { critical: ['NON-NEGOTIABLE', 'c', 3], important: ['IMPORTANT', 'i', 2], lighter: ['LIGHTER', 'l', 1] };
+
+/* ===================== The read on each mission ===================== */
+function read(m, i) {
+  const L = log[m.id] || {};
+  const at = d => L[d];
+  // Streak ending at the most recent logged day
+  let last = TODAY; while (last > TODAY - 30 && !at(last)) last--;
+  let okRun = 0, missRun = 0;
+  for (let d = last; at(d) && at(d).ok; d--) okRun++;
+  for (let d = last; at(d) && !at(d).ok; d--) missRun++;
+  const week = [...Array(7)].map((_, k) => at(TODAY - 6 + k));
+  const okWeek = week.filter(e => e && e.ok).length;
+  const fails3 = [0, 1, 2].filter(k => at(TODAY - k) && !at(TODAY - k).ok).length;
+  const everOk = Object.values(L).some(e => e.ok);
+  const zero = m.kind === 'quit' && m.target === 7; // "never allowed"
+  const k = kindOf(m), K = KINDS[k] || { cost: [m.why || 'Every slip makes the next one easier.'], gain: ['Keep it going.'], act: ['Get it done today.'] };
+  const verbOk = m.kind === 'quit' ? `stayed clean on ${m.name.toLowerCase().replace(/^no /, '')}` : (k === 'gym' ? 'hit the gym' : k === 'sleep' ? 'slept well' : k === 'eat' ? 'ate clean' : `did ${m.name}`);
+  const thing = m.kind === 'quit' ? m.name.toLowerCase().replace(/^no /, '') : m.name.toLowerCase();
+  const todayE = at(TODAY);
+
+  let sev = 0, head = '';
+  if (missRun >= 3 && !everOk) { sev = 3; head = k === 'gym' ? `${missRun} days. Not one gym session, ${NAME}.` : `${missRun} days and not one clean day on ${thing}.`; }
+  else if (missRun >= 3) { sev = 3; head = m.kind === 'quit' ? `${missRun} days in a row you've given in to ${thing}, ${NAME}.` : `${missRun} days in a row without ${thing}, ${NAME}.`; }
+  else if (zero && fails3 >= 2) { sev = 3; head = `You failed ${thing} ${fails3} of the last 3 days, ${NAME}.`; }
+  else if (todayE && !todayE.ok) { sev = 2; head = todayE.note ? `Today's note says "${todayE.note}". One slip is a mistake. Two is a habit.` : `You slipped on ${thing} today. One slip is a mistake. Two is a habit.`; }
+  else if (okWeek < Math.ceil(m.target * 0.7)) { sev = 2; head = k === 'sleep' ? `Only ${okWeek} good nights out of the last 7, ${NAME}. Every other night isn't a habit.` : `Only ${okWeek} of the last 7 days on ${thing}. That's a coin flip, not a habit.`; }
+  else if (at(TODAY - 1) && !at(TODAY - 1).ok && todayE && todayE.ok) { sev = 1; head = `Slipped yesterday, back on it today. That's the right reflex.`; }
+  else if (okRun >= 3) { sev = 0; head = `${okRun} days straight you've ${verbOk}. That's how it's done.`; }
+  else { sev = 0; head = `${okWeek} of the last 7 days on ${thing}. Solid.`; }
+
+  let extra = '';
+  const label = m.kind === 'quit' ? thing.charAt(0).toUpperCase() + thing.slice(1) : m.name;
+  if (zero && sev >= 2) extra = ` Only ${okWeek} clean days this week.` + (/never allowed/.test(pick(K.cost, i)) ? '' : ` ${label} is never allowed.`);
+  return { m, sev, score: sev * PRI[m.priority][2], head, cost: pick(K.cost, i), gain: pick(K.gain, i), act: pick(K.act, i), night: K.night, extra, week, okWeek, okRun, missRun, k, thing, label };
+}
+const R = missions.map(read);
+const bad = R.filter(r => r.sev >= 1 && r.sev >= 2).sort((a, b) => b.score - a.score);
+const good = R.filter(r => r.sev <= 1).sort((a, b) => b.okRun - a.okRun);
+
+/* ===================== Render ===================== */
+const $ = id => document.getElementById(id);
+const dots = r => `<div class="dots">${r.week.map((e, k) => `<div>${WD[wdOf(TODAY - 6 + k)][0]}<i class="${e ? (e.ok ? 'y' : 'n') : ''}" style="${e && e.ok ? `background:${r.m.color}` : ''}">${e ? (e.ok ? '✓' : '✕') : ''}</i></div>`).join('')}</div>`;
+const chip = m => `<span class="chip ${PRI[m.priority][1]}">${PRI[m.priority][0]}</span>`;
+
+const top = bad[0];
+$('verdict').innerHTML = top
+  ? `<div class="k">TODAY'S VERDICT</div><h2>${top.label} is the problem, ${NAME}. ${bad.length > 1 ? `${bad[1].label} is next.` : 'Everything else is holding.'}</h2>
+     <p>${good.length ? `${good.map(r => r.label).join(' and ')} ${good.length > 1 ? 'are' : 'is'} going well. Don't let the slips drag ${good.length > 1 ? 'them' : 'it'} down.` : 'Nothing is going well right now. Pick one thing and win it today.'}</p>`
+  : `<div class="k" style="color:var(--green)">TODAY'S VERDICT</div><h2>Everything is on track, ${NAME}. Don't get comfortable.</h2>`;
+
+$('fixCount').textContent = `${bad.length} thing${bad.length === 1 ? '' : 's'}`;
+$('fix').innerHTML = bad.map(r => `<div class="panel mc ${r.sev >= 3 ? 'crit' : 'warn'}">
+  <div class="head"><div class="em" style="background:${r.m.color}22">${r.m.emoji}</div><span class="nm">${r.m.name}</span>${chip(r.m)}</div>
+  <h3>${r.head}</h3>
+  <p class="why">${r.cost}${r.extra}</p>
+  ${r.m.why ? `<p class="why" style="color:var(--muted);font-size:13px">You said: “${r.m.why}”</p>` : ''}
+  <div class="do"><b>TODAY</b><span>${r.act}</span></div>
+  ${dots(r)}
+</div>`).join('');
+
+$('good').innerHTML = good.map(r => `<div class="panel mc good">
+  <div class="head"><div class="em" style="background:${r.m.color}22">${r.m.emoji}</div><span class="nm">${r.m.name}</span>${chip(r.m)}</div>
+  <h3>${r.head}</h3>
+  <p class="why">${r.gain}</p>
+  ${dots(r)}
+</div>`).join('');
+
+/* ===================== The three daily reminders ===================== */
+const temptations = ['sugar', 'eat', 'scroll'];
+const morning = bad.find(r => r.m.kind === 'build') || bad[0] || good[0];
+const midday = bad.find(r => temptations.includes(r.k) && r !== morning) || bad.find(r => r !== morning) || good[0];
+const openToday = missions.length; // in the app: missions not yet logged today
+const nightBad = bad.find(r => r.night);
+const notifs = [
+  { time: '6:00 AM', label: 'MORNING BRIEF', title: `⌚ Morning brief, ${NAME}`,
+    body: `${morning.head} ${morning.cost.split('. ')[0]}. ${morning.act}` },
+  { time: '12:00 PM', label: 'MIDDAY CHECK', title: '⌚ Midday check',
+    body: `${midday.head}${midday.extra} ${midday.act}` },
+  { time: '10:00 PM', label: 'NIGHT VERDICT', title: `⌚ Log your day, ${NAME}`,
+    body: `${openToday} missions still open. Be honest: ✓ or ✕.${morning.missRun ? ` If the gym is ✕ again, that's ${morning.missRun + 1} days.` : ''}${nightBad ? ` ${nightBad.night}` : ' Phone down by 11:30.'}` },
+];
+$('notifs').innerHTML = notifs.map(n => `<div class="slot">● ${n.time} · ${n.label}</div>
+  <div class="nf"><div class="ic">⌚</div><div style="min-width:0">
+    <div class="meta"><b>Hero Time</b> · ${n.time.toLowerCase()}</div>
+    <div class="t">${n.title}</div><div class="b">${n.body}</div></div></div>`).join('');
+</script>
+</body>
+</html>

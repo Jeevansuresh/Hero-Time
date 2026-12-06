@@ -18,7 +18,6 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = StoreScope.of(context);
     final st = s.settings;
-    final time = TimeOfDay(hour: st.hour, minute: st.minute);
 
     void toast(String m) => ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -34,31 +33,47 @@ class SettingsScreen extends StatelessWidget {
           const SectionLabel('Reminder'),
           _Group(children: [
             _Switch(
-              title: 'Daily reminder',
-              subtitle: 'One nudge a day to log',
+              title: 'Daily reminders',
+              subtitle: 'Straight talk from your log, three times a day',
               value: st.reminderOn,
               onChanged: (v) async {
                 if (v) await Reminders.requestPermission();
                 s.updateSettings((x) => x.reminderOn = v);
               },
             ),
-            _Tile(
-              title: 'Time',
-              enabled: st.reminderOn,
-              trailing: Text(time.format(context), style: ui(15, weight: FontWeight.w700, color: AppColors.green)),
-              onTap: () async {
-                final picked = await showTimePicker(context: context, initialTime: time);
-                if (picked != null) {
-                  s.updateSettings((x) {
-                    x.hour = picked.hour;
-                    x.minute = picked.minute;
-                  });
-                }
-              },
-            ),
+            for (var i = 0; i < 3; i++)
+              _Tile(
+                title: const ['Morning brief', 'Midday check', 'Night verdict'][i],
+                subtitle: const ['What to fix today', 'Hold the line on temptations', 'Log your day, honest verdict'][i],
+                enabled: st.reminderOn,
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  GestureDetector(
+                    onTap: !st.reminderOn
+                        ? null
+                        : () async {
+                            final picked = await showTimePicker(
+                                context: context, initialTime: TimeOfDay(hour: st.slots[i].hour, minute: st.slots[i].minute));
+                            if (picked != null) {
+                              s.updateSettings((x) {
+                                x.slots[i].hour = picked.hour;
+                                x.slots[i].minute = picked.minute;
+                              });
+                            }
+                          },
+                    child: Text(TimeOfDay(hour: st.slots[i].hour, minute: st.slots[i].minute).format(context),
+                        style: ui(15, weight: FontWeight.w700, color: st.slots[i].on ? AppColors.green : AppColors.faint)),
+                  ),
+                  const SizedBox(width: 6),
+                  Switch(
+                    value: st.slots[i].on,
+                    activeTrackColor: AppColors.green,
+                    onChanged: st.reminderOn ? (v) => s.updateSettings((x) => x.slots[i].on = v) : null,
+                  ),
+                ]),
+              ),
             _Switch(
-              title: 'Skip if already logged',
-              subtitle: 'No ping on days you\'ve logged everything',
+              title: 'Skip the night one if logged',
+              subtitle: 'No night ping once every mission is logged',
               value: st.skipIfLogged,
               onChanged: st.reminderOn ? (v) => s.updateSettings((x) => x.skipIfLogged = v) : null,
             ),
@@ -255,8 +270,7 @@ class _Switch extends StatelessWidget {
   }
 }
 
-
-/// Claude API key: entered here, stored encrypted on this phone, used by Insights.
+/// Claude API key: entered here, stored encrypted on this phone. Claude writes Insights and the reminders.
 class _ApiKeyTile extends StatefulWidget {
   const _ApiKeyTile();
 
@@ -326,13 +340,14 @@ class _ApiKeyTileState extends State<_ApiKeyTile> {
     await Coach.setKey(res);
     Sfx.play('goal');
     setState(() => _key = res.trim());
-    _toast('Connected. Your coach is ready in Insights.');
+    _toast('Connected. Claude is writing your Insights and reminders.');
+    Coach.refresh(StoreScope.of(context), force: true);
   }
 
   @override
   Widget build(BuildContext context) => _Tile(
         title: 'Claude API key',
-        subtitle: _key == null ? 'Turns on the weekly debrief in Insights' : 'Stored encrypted on this phone · Claude Haiku',
+        subtitle: _key == null ? 'Claude writes your Insights and all three reminders' : 'Stored encrypted on this phone · Claude Haiku',
         trailing: _testing
             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.green))
             : Text(_key == null ? 'Add' : 'Connected',

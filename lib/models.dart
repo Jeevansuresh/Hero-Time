@@ -39,6 +39,40 @@ String newId() => DateTime.now().microsecondsSinceEpoch.toRadixString(36);
 
 enum HabitKind { build, quit }
 
+/// How hard the coach pushes on a mission when it slips.
+enum MissionPriority { critical, important, lighter }
+
+extension MissionPriorityLabel on MissionPriority {
+  String get label => switch (this) {
+        MissionPriority.critical => 'Non-negotiable',
+        MissionPriority.important => 'Important',
+        MissionPriority.lighter => 'Lighter',
+      };
+  int get weight => switch (this) {
+        MissionPriority.critical => 3,
+        MissionPriority.important => 2,
+        MissionPriority.lighter => 1,
+      };
+}
+
+/// Sensible starting priority from a mission's name (gym and doomscrolling hit hardest).
+MissionPriority defaultPriority(String name) {
+  if (RegExp(r'gym|workout|train|lift|scroll|phone|reels|social', caseSensitive: false).hasMatch(name)) {
+    return MissionPriority.critical;
+  }
+  if (RegExp(r'sleep|bed|rest', caseSensitive: false).hasMatch(name)) return MissionPriority.lighter;
+  return MissionPriority.important;
+}
+
+/// One of the three daily accountability reminders.
+class ReminderSlot {
+  ReminderSlot(this.on, this.hour, this.minute);
+  bool on;
+  int hour, minute;
+  List<Object> toJson() => [on, hour, minute];
+  static ReminderSlot fromJson(List j) => ReminderSlot(j[0] as bool, (j[1] as num).toInt(), (j[2] as num).toInt());
+}
+
 class Habit {
   Habit({
     required this.id,
@@ -50,7 +84,10 @@ class Habit {
     required this.tags,
     required this.createdDay,
     this.why = '',
-  });
+    MissionPriority? priority,
+  }) : priority = priority ?? defaultPriority(name);
+
+  MissionPriority priority;
 
   final String id;
 
@@ -85,6 +122,7 @@ class Habit {
         'tags': tags,
         'createdDay': createdDay,
         'why': why,
+        'priority': priority.name,
       };
 
   factory Habit.fromJson(Map<String, dynamic> j) => Habit(
@@ -97,6 +135,7 @@ class Habit {
         tags: ((j['tags'] as List?) ?? const []).map((e) => e.toString()).toList(),
         createdDay: (j['createdDay'] as num?)?.toInt() ?? todayKey(),
         why: (j['why'] ?? '') as String,
+        priority: MissionPriority.values.where((p) => p.name == j['priority']).firstOrNull,
       );
 
   Habit copy() => Habit.fromJson(toJson());
@@ -142,8 +181,9 @@ class Entry {
 
 class Settings {
   bool reminderOn = true;
-  int hour = 21;
-  int minute = 30;
+
+  /// Morning brief, midday check, night verdict.
+  List<ReminderSlot> slots = [ReminderSlot(true, 6, 0), ReminderSlot(true, 12, 0), ReminderSlot(true, 22, 0)];
   bool skipIfLogged = true;
   bool unlockAll = false;
   String petName = 'Ben';
@@ -154,8 +194,7 @@ class Settings {
 
   Map<String, dynamic> toJson() => {
         'reminderOn': reminderOn,
-        'hour': hour,
-        'minute': minute,
+        'slots': [for (final s in slots) s.toJson()],
         'skipIfLogged': skipIfLogged,
         'unlockAll': unlockAll,
         'petName': petName,
@@ -167,8 +206,9 @@ class Settings {
 
   static Settings fromJson(Map<String, dynamic> j) => Settings()
     ..reminderOn = (j['reminderOn'] ?? true) as bool
-    ..hour = (j['hour'] as num?)?.toInt() ?? 21
-    ..minute = (j['minute'] as num?)?.toInt() ?? 30
+    ..slots = j['slots'] is List && (j['slots'] as List).length == 3
+        ? [for (final x in j['slots'] as List) ReminderSlot.fromJson(x as List)]
+        : [ReminderSlot(true, 6, 0), ReminderSlot(true, 12, 0), ReminderSlot(true, 22, 0)]
     ..skipIfLogged = (j['skipIfLogged'] ?? true) as bool
     ..unlockAll = (j['unlockAll'] ?? false) as bool
     ..petName = ((j['petName'] ?? 'Ben') as String) == 'Ember' ? 'Ben' : (j['petName'] ?? 'Ben') as String
