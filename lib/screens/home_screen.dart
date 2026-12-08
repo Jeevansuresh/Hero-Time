@@ -4,10 +4,9 @@ import '../models.dart';
 import '../stats.dart';
 import '../store.dart';
 import '../theme.dart';
-import '../widgets/character.dart';
+import '../widgets/charts.dart';
 import '../widgets/habit_card.dart';
 import '../widgets/heatmap.dart';
-import 'character_screen.dart';
 import 'habit_editor_screen.dart';
 import 'settings_screen.dart';
 
@@ -23,11 +22,11 @@ class HomeScreen extends StatelessWidget {
         builder: (ctx) => AlertDialog(
           backgroundColor: AppColors.cardHi,
           surfaceTintColor: Colors.transparent,
-          title: Text('All $slots mission slots in use', style: heading(19)),
+          title: Text('All $slots habit slots in use', style: heading(19)),
           content: Text(
             next == null
                 ? 'You have every slot. Delete a habit to make room.'
-                : 'The Omnitrix unlocks another mission slot at Lv $next. Keep logging, or turn on "Unlock everything" in Settings.',
+                : 'Another slot opens at Level $next. Keep logging, or turn on "Remove level limits" in Settings.',
             style: ui(14, color: AppColors.muted, height: 1.4),
           ),
           actions: [
@@ -45,8 +44,12 @@ class HomeScreen extends StatelessWidget {
     final s = StoreScope.of(context);
     final snap = Snapshot(s);
     final p = progressOf(s);
-    final al = activeAlien(s, p.level);
-    final nx = nextAlien(p.level, s.settings.unlockAll);
+    final nextSlot = s.settings.unlockAll ? null : nextSlotLevel(p.level);
+    final hour = DateTime.now().hour;
+    final greet = hour < 5 ? 'Good evening' : (hour < 12 ? 'Good morning' : (hour < 17 ? 'Good afternoon' : 'Good evening'));
+    final name = s.settings.petName.trim();
+    final total = s.habits.length;
+    final dayFrac = total == 0 ? 0.0 : snap.doneToday / total;
     final score = snap.overallScore;
     final today = snap.today;
 
@@ -75,15 +78,15 @@ class HomeScreen extends StatelessWidget {
             // Brand bar
             Row(
               children: [
-                const OmnitrixLogo(size: 38),
+                const AppLogo(size: 34),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('HERO TIME', style: heading(15, color: AppColors.green).copyWith(letterSpacing: 3)),
-                      const SizedBox(height: 2),
-                      Text(fmtLong(today).toUpperCase(), style: eyebrow(size: 10)),
+                      Text('Hero Time', style: heading(16)),
+                      const SizedBox(height: 1),
+                      Text(fmtLong(today), style: ui(12, color: AppColors.muted)),
                     ],
                   ),
                 ),
@@ -93,103 +96,84 @@ class HomeScreen extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 26),
-            Text('Welcome back,', style: ui(15, color: AppColors.muted)),
-            const SizedBox(height: 2),
-            Text(s.settings.petName, style: heading(34)),
+            const SizedBox(height: 28),
+            Text(name.isEmpty ? greet : '$greet,', style: ui(15, color: AppColors.muted)),
+            if (name.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(name, style: heading(32)),
+            ],
             const SizedBox(height: 20),
 
-            // Hero card: the active alien
+            // Today: progress ring, level and the headline numbers.
             Panel(
-              glow: al.color,
-              padding: EdgeInsets.zero,
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CharacterScreen())),
-              child: Stack(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Watermark watch face
-                  Positioned(
-                    right: -60,
-                    top: -50,
-                    child: Transform.rotate(
-                      angle: -0.25,
-                      child: const OmnitrixLogo(size: 230, glow: false, opacity: 0.06),
-                    ),
-                  ),
-                  Positioned.fill(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: RadialGradient(
-                          center: const Alignment(-0.7, -0.2),
-                          radius: 0.9,
-                          colors: [al.color.withValues(alpha: 0.18), Colors.transparent],
-                        ),
+                  Row(
+                    children: [
+                      Ring(
+                        value: dayFrac,
+                        size: 84,
+                        stroke: 7,
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          Text('${snap.doneToday}/$total', style: heading(19)),
+                          Text('today', style: ui(10.5, color: AppColors.faint)),
+                        ]),
                       ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 14, 20, 18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+                      const SizedBox(width: 20),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            CharacterView(alien: al, mood: moodFor(s), size: 128),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(children: [
-                                    Chip2('Lv ${p.level}', color: AppColors.green, filled: true),
-                                    const SizedBox(width: 6),
-                                    Flexible(child: Chip2(al.species, color: al.color)),
-                                  ]),
-                                  const SizedBox(height: 10),
-                                  Text(al.name, style: heading(24)),
-                                  const SizedBox(height: 4),
-                                  Text(al.blurb, style: ui(12.5, color: AppColors.muted, height: 1.35)),
-                                ],
-                              ),
+                            Text(
+                              total == 0
+                                  ? 'Add your first habit'
+                                  : snap.doneToday == total
+                                      ? 'All done today'
+                                      : '${total - snap.doneToday} left today',
+                              style: heading(20),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              snap.doneToday == total && total > 0
+                                  ? 'Every habit is logged. Well done.'
+                                  : 'Tap ✓ on a habit below to log it.',
+                              style: ui(12.5, color: AppColors.muted, height: 1.35),
                             ),
                           ],
                         ),
-                        Padding(
-                          padding: const EdgeInsets.only(left: 12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const SizedBox(height: 6),
-                              Row(
-                                children: [
-                                  Text('OMNITRIX CHARGE', style: eyebrow(size: 9.5)),
-                                  const Spacer(),
-                                  Text(nx == null ? 'All DNA unlocked' : 'Next DNA at Lv ${nx.level}',
-                                      style: ui(11, color: AppColors.faint, weight: FontWeight.w600)),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              XpBar(value: p.fraction, color: AppColors.green),
-                              const SizedBox(height: 16),
-                              Row(
-                                children: [
-                                  _Kpi(label: 'Score', value: score?.toString() ?? '—'),
-                                  const _VDivider(),
-                                  _Kpi(label: 'Today', value: '${snap.doneToday}/${s.habits.length}'),
-                                  const _VDivider(),
-                                  _Kpi(label: 'XP', value: '${p.xp}'),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Text('Level ${p.level}', style: ui(12.5, weight: FontWeight.w700)),
+                      const SizedBox(width: 8),
+                      Text('${p.xp - p.floor} / ${p.next - p.floor} XP', style: ui(12, color: AppColors.faint)),
+                      const Spacer(),
+                      Text(nextSlot == null ? '' : 'New slot at Lv $nextSlot',
+                          style: ui(11.5, color: AppColors.faint, weight: FontWeight.w600)),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  XpBar(value: p.fraction, color: AppColors.green, height: 6),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      _Kpi(label: 'Score', value: score?.toString() ?? '—'),
+                      const _VDivider(),
+                      _Kpi(label: 'Streak', value: '$run'),
+                      const _VDivider(),
+                      _Kpi(label: 'Total XP', value: '${p.xp}'),
+                    ],
                   ),
                 ],
               ),
             ),
 
-            const SectionLabel('Mission log', trailing: HeatLegend(color: AppColors.green)),
+            const SectionLabel('Activity', trailing: HeatLegend(color: AppColors.green)),
             Panel(
               child: Column(
                 children: [
@@ -201,9 +185,9 @@ class HomeScreen extends StatelessWidget {
                     children: [
                       _Kpi(label: '30 days', value: pct == null ? '—' : '$pct%'),
                       const _VDivider(),
-                      _Kpi(label: 'Streak', value: '$run'),
+                      _Kpi(label: 'Perfect days', value: '$perfect'),
                       const _VDivider(),
-                      _Kpi(label: 'Perfect', value: '$perfect'),
+                      _Kpi(label: 'Habits', value: '$total'),
                     ],
                   ),
                 ],
@@ -211,21 +195,20 @@ class HomeScreen extends StatelessWidget {
             ),
 
             SectionLabel(
-              'Missions',
+              'Habits',
               trailing: GestureDetector(
                 onTap: () => _addHabit(context, s, p),
                 child: Container(
                   padding: const EdgeInsets.fromLTRB(8, 5, 12, 5),
                   decoration: BoxDecoration(
-                    color: AppColors.green.withValues(alpha: 0.12),
+                    color: AppColors.green,
                     borderRadius: BorderRadius.circular(30),
-                    border: Border.all(color: AppColors.green.withValues(alpha: 0.35)),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.add_rounded, size: 16, color: AppColors.green),
+                      const Icon(Icons.add_rounded, size: 16, color: AppColors.ink),
                       const SizedBox(width: 3),
-                      Text('NEW', style: eyebrow(size: 10, color: AppColors.green).copyWith(fontWeight: FontWeight.w700)),
+                      Text('New', style: ui(12.5, weight: FontWeight.w700, color: AppColors.ink)),
                     ],
                   ),
                 ),
@@ -237,7 +220,7 @@ class HomeScreen extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 18),
                   child: Center(
-                    child: Text('No missions yet. Tap to add your first.', style: ui(14, color: AppColors.muted)),
+                    child: Text('No habits yet. Tap to add your first.', style: ui(14, color: AppColors.muted)),
                   ),
                 ),
               ),
@@ -250,7 +233,7 @@ class HomeScreen extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Center(
-                  child: Text('Tap ✓ to log  ·  hold for notes & tags  ·  tap a square to backfill',
+                  child: Text('Tap ✓ to log  ·  hold for notes  ·  tap a card for your score',
                       style: ui(11, color: AppColors.faint)),
                 ),
               ),
@@ -270,8 +253,8 @@ class _Kpi extends StatelessWidget {
         child: Column(
           children: [
             Text(value, style: heading(18)),
-            const SizedBox(height: 4),
-            Text(label.toUpperCase(), style: eyebrow(size: 9)),
+            const SizedBox(height: 3),
+            Text(label, style: ui(11, color: AppColors.faint)),
           ],
         ),
       );

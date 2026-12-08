@@ -1,11 +1,8 @@
-# Hero Time — Ben 10 habit tracker
+# Hero Time
 
-A personal, Ben 10 themed, local-first habit tracker for Android (Flutter). Every habit is a
-mission; logging charges the Omnitrix, and levelling up unlocks alien DNA you can transform into.
-GitHub-style grids, weekly goals, notes per day and a daily "hero time" reminder.
-
-> Fan project for personal use. Ben 10 characters and the Omnitrix design belong to their owners,
-> so don't publish this build to an app store.
+A personal, local-first habit tracker for Android (Flutter). Log habits daily, see your
+consistency in GitHub-style grids and analytics, and get straight-talk insights and reminders
+written by Claude from your own log.
 
 ## Run it
 
@@ -16,7 +13,7 @@ cd ember
 flutter create --platforms=android --org com.jeevan --project-name ember .
 dart run tool/setup_android.dart      # enables desugaring + notification permissions
 flutter pub get
-dart run flutter_launcher_icons       # Omnitrix launcher icon from assets/icon/
+dart run flutter_launcher_icons       # launcher icon from assets/icon/
 flutter run                           # or: flutter build apk --release
 ```
 
@@ -41,21 +38,23 @@ The setup script patches `android/app/build.gradle(.kts)` and `AndroidManifest.x
 - Score (0–100): adherence to your weekly goal over the last 4 weeks, averaged into an overall score.
 - Gym-style habits show a 30-day tag breakdown (which muscles you hit, and which you haven't).
 
-**Aliens (DNA)**
-- XP: +10 per successful day, +3 if you add a note/tags, +40 per habit per week the goal is met.
-- Eleven DNA samples unlock as you level: Heatblast, Diamondhead (Lv 2), XLR8 (4), Four Arms (6),
-  Cannonbolt (8), Swampfire (10), Jetray (12), Big Chill (14), Humungousaur (16), Way Big (18),
-  Alien X (20). Tap one on the Omnitrix screen to transform (plays the transformation theme).
-- Alien art lives in `assets/aliens/<id>.png` (transparent, square). If a file is missing, a coloured
-  DNA hologram stands in.
-- Levels also unlock extra mission slots (5 to start; +1 at Lv 2, 4, 7, 10, 15) and new colours.
-- Sound effects for logging, goals, level-ups, unlocks and transforms (toggle in Settings).
-- Settings → "Unlock everything" removes the gates if you just want the tracker.
+**Habit detail**
+- Tap a habit card for its score: followed days / total days for this month (default), the last
+  7 days or a custom range, with current and longest streaks inside that range.
+- An outcome card reads the score against your weekly goal: praise and the benefits when you're
+  consistent, and what research says it costs when you're not (e.g. skipped training means lost
+  fitness and, after a few weeks, muscle).
 
-**Reminder**
-- One daily notification at your chosen time (default 9:30 PM). It names the habits still unlogged,
-  and is skipped on days you've already logged everything (toggleable).
-- Uses inexact alarms (battery-friendly, no special permission), so it can land a few minutes late.
+**Levels**
+- XP: +10 per successful day, +3 if you add a note/tags, +40 per habit per week the goal is met.
+- Levels unlock extra habit slots (5 to start; +1 at Lv 2, 4, 7, 10, 15) and more colours.
+  Settings → "Remove level limits" turns the gates off.
+- Subtle sound effects for logging, goals and level-ups (toggle in Settings).
+
+**Reminders**
+- Three a day (morning brief, midday check, night verdict), each covering every habit: the morning
+  one recaps yesterday for all of them, the night one names everything still open, and habits
+  going well get credit. With a Claude API key set, Claude writes them from your log.
 
 **Data**
 - Everything lives on the device (SharedPreferences). Export/import a JSON backup from Settings.
@@ -67,13 +66,13 @@ lib/
   main.dart                  app entry, lifecycle refresh
   models.dart                Habit, Entry, Settings, date helpers, default habits
   store.dart                 state + persistence + backup
-  stats.dart                 streaks, weekly goals, score, XP/levels, unlocks
+  stats.dart                 streaks, weekly goals, score, XP/levels
+  outcomes.dart              range score and outcome analytics for the habit detail screen
   notifications.dart         daily reminder planning
-  theme.dart                 Omnitrix palette, type, glass panels, backdrop
+  theme.dart                 graphite palette, type, panels
   widgets/heatmap.dart       contribution grid
-  widgets/character.dart     alien roster + animated alien view
   widgets/habit_card.dart    home habit card
-  screens/                   home, habit detail, editor, log sheet, Omnitrix, settings
+  screens/                   home, analytics, insights, habit detail, editor, log sheet, settings
 tool/setup_android.dart      one-time Android patch
 test/widget_test.dart        logic tests (flutter test)
 ```

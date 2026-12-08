@@ -128,7 +128,6 @@ class Heatmap extends StatelessWidget {
         color: fill,
         borderRadius: BorderRadius.circular(3.5),
         border: day == today ? Border.all(color: AppColors.text.withValues(alpha: 0.75), width: 1.2) : null,
-        boxShadow: v >= 0.999 ? [BoxShadow(color: color.withValues(alpha: 0.35), blurRadius: 6)] : null,
       ),
     );
     if (onTap == null) return box;

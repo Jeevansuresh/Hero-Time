@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'music.dart';
 import 'coach.dart';
 import 'notifications.dart';
 import 'sfx.dart';
-import 'widgets/character.dart';
-import 'screens/character_screen.dart';
 import 'screens/root_shell.dart';
+import 'stats.dart';
 import 'store.dart';
 import 'theme.dart';
 
@@ -29,27 +27,17 @@ Future<void> main() async {
   final store = AppStore();
   await store.load();
   store.onLevelUp = (from, to) {
-    final fresh = store.settings.unlockAll ? <Alien>[] : aliens.where((a) => a.level > from && a.level <= to).toList();
+    final slot = !store.settings.unlockAll && slotLevels.any((l) => l > from && l <= to);
     Future.delayed(const Duration(milliseconds: 350), () {
-      Sfx.play(fresh.isEmpty ? 'levelup' : 'unlock');
+      Sfx.play('levelup');
       messengerKey.currentState
         ?..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
-          persist: false, // snackbars with an action otherwise stay until tapped
           duration: const Duration(seconds: 4),
-          content: Text(fresh.isEmpty ? "Omnitrix upgraded! You're Lv $to" : 'New DNA unlocked: ${fresh.last.name}'),
-          action: fresh.isEmpty
-              ? null
-              : SnackBarAction(
-                  label: 'Meet',
-                  onPressed: () => navigatorKey.currentState?.pushNamed('/companion'),
-                ),
+          content: Text(slot ? 'Level $to reached. A new habit slot is open.' : 'Level $to reached. Keep it going.'),
         ));
     });
   };
-
-  store.addListener(() => Music.sync(store));
-  Music.sync(store);
 
   runApp(StoreScope(store: store, child: const HeroTimeApp()));
 
@@ -82,8 +70,6 @@ class _HeroTimeAppState extends State<HeroTimeApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Coming back after midnight should roll "today" over and re-plan reminders.
     if (state == AppLifecycleState.resumed) StoreScope.read(context).refresh();
-    // Lobby music only plays while the app is on screen.
-    Music.setForeground(state == AppLifecycleState.resumed);
   }
 
   @override
@@ -93,7 +79,6 @@ class _HeroTimeAppState extends State<HeroTimeApp> with WidgetsBindingObserver {
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: messengerKey,
       navigatorKey: navigatorKey,
-      routes: {'/companion': (_) => const CharacterScreen()},
       theme: buildTheme(),
       home: const RootShell(),
     );

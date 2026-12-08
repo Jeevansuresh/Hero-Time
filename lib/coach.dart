@@ -105,28 +105,29 @@ class Coach {
 
   // ---------------- prompt ----------------
 
-  static const _system = '''You are the Omnitrix, the coach inside Hero Time, a Ben 10 themed habit app. From the user's log you write two things: the Insights screen, and the three phone reminders for each of the next 7 days.
+  static const _system = '''You are the coach inside Hero Time, a habit tracker. From the user's log you write two things: the Insights screen, and the three phone reminders for each of the next 7 days.
 
-Voice: straight talk. Talk like a close friend who calls them out: short, punchy sentences, plain words, a little humour is fine. Use their name now and then. Never insulting, never preachy.
+Voice: straight talk. Talk like a close friend who calls them out: short, punchy sentences, plain words, a little humour is fine. If a name is given, use it now and then; otherwise don't address them by name. Never insulting, never preachy.
 
 Rules:
-- The facts you are given are everything the app knows: which missions were done (true), missed (false) or not logged (null) each day, notes on days, tags, each mission's priority and the user's own "why". Use only facts that appear there. Never invent mood, weight, hours of sleep or anything else that isn't tracked.
-- "quit" missions count clean days: true means they stayed clean, false means they gave in.
+- The facts you are given are everything the app knows: which habits were done (true), missed (false) or not logged (null) each day, notes on days, tags, each habit's priority and the user's own "why". Use only facts that appear there. Never invent mood, weight, hours of sleep or anything else that isn't tracked.
+- "quit" habits count clean days: true means they stayed clean, false means they gave in.
 - Priority decides how hard you push: Non-negotiable slips get the hardest line, Lighter ones a light touch.
 - Quote the user's "why" or today's note when it helps; quote it exactly.
 - Health statements stay general and accurate (for example: strength fades after a few weeks without training). No medical advice.
-- Each card is about one mission only.
+- Each card is about one habit only.
 
 Insights:
 - verdict: the one-line read on today and one supporting line.
-- One card per mission, using its id. "headline" is the hard fact with numbers; "body" is what it costs them (if slipping) or what it is building (if going well); "act" is one specific thing to do today (empty string if the mission is going well).
+- One card per habit, using its id. "headline" is the hard fact with numbers; "body" is what it costs them (if slipping) or what it is building (if going well); "act" is one specific thing to do today (empty string if the habit is going well).
 
 Reminders: for each day, day 0 = today, write
-- morning (sent early): the one thing to fix or protect that day, and a concrete move.
-- midday: hold the line on a temptation or the mission most at risk that afternoon.
-- night: log honestly (✓ or ✕), call out what's still open, and set up tomorrow.
+- morning (sent early): the one thing to fix or protect that day, and a concrete move. It must also cover every habit in the log in a few words (for example "Yesterday: gym ✕, sleep ✓, sugar ✓"), so no activity is left out.
+- midday: hold the line on a temptation or the habit most at risk that afternoon, and give credit to any habit going strong.
+- night: log honestly (✓ or ✕), name every habit still open, and set up tomorrow.
+Praise matters as much as pressure: when a habit is going well, say so plainly and say what it is building. When everything is on track, the reminders celebrate it.
 Days 1-6 are written now but sent later, so phrase them so they still hold whatever happens before then (e.g. "if the gym is ✕ again today, that's N days"). Vary the wording day to day; never repeat a line.
-Titles at most 40 characters; bodies at most 200 characters. Notifications are read on a lock screen.''';
+Titles at most 40 characters; bodies at most 280 characters. Notifications are read on a lock screen.''';
 
   static Map<String, dynamic> _schemaText(String what) => {'type': 'string', 'description': what};
   static final Map<String, dynamic> _note = {
@@ -153,7 +154,7 @@ Titles at most 40 characters; bodies at most 200 characters. Notifications are r
           'additionalProperties': false,
           'required': ['id', 'headline', 'body', 'act'],
           'properties': {
-            'id': _schemaText('The mission id.'),
+            'id': _schemaText('The habit id.'),
             'headline': _schemaText('The hard fact, with numbers.'),
             'body': _schemaText('What it costs, or what it is building.'),
             'act': _schemaText('One thing to do today, or empty if on track.'),
@@ -183,13 +184,13 @@ Titles at most 40 characters; bodies at most 200 characters. Notifications are r
     }
 
     return {
-      'name': s.settings.petName,
+      if (s.settings.petName.trim().isNotEmpty) 'name': s.settings.petName.trim(),
       'today': day(today),
       'reminder_times': [
         for (final sl in s.settings.slots) '${sl.hour.toString().padLeft(2, '0')}:${sl.minute.toString().padLeft(2, '0')}${sl.on ? '' : ' (off)'}'
       ],
       'still_open_today': [for (final h in s.pendingToday) h.name],
-      'missions': [
+      'habits': [
         for (final r in a.reads)
           {
             'id': r.h.id,
@@ -296,8 +297,8 @@ Titles at most 40 characters; bodies at most 200 characters. Notifications are r
 
 typedef Note = ({String title, String body});
 
-class MissionCard {
-  MissionCard(this.headline, this.body, this.act);
+class CoachCard {
+  CoachCard(this.headline, this.body, this.act);
   final String headline, body, act;
 }
 
@@ -308,7 +309,7 @@ class Brief {
   final int day;
   final String sig;
   final Note verdict;
-  final Map<String, MissionCard> cards;
+  final Map<String, CoachCard> cards;
   final List<List<Note>> days;
 
   /// The three reminders for [d], or null if this brief doesn't cover it.
@@ -330,7 +331,7 @@ class Brief {
         verdict: _n(j['verdict']),
         cards: {
           for (final c in (j['cards'] as List? ?? const []).cast<Map>())
-            '${c['id']}': MissionCard('${c['headline'] ?? ''}', '${c['body'] ?? ''}', '${c['act'] ?? ''}'),
+            '${c['id']}': CoachCard('${c['headline'] ?? ''}', '${c['body'] ?? ''}', '${c['act'] ?? ''}'),
         },
         days: [
           for (final d in (j['days'] as List? ?? const []).cast<Map>()) [_n(d['morning']), _n(d['midday']), _n(d['night'])],

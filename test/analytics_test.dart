@@ -34,10 +34,10 @@ void main() {
     return s;
   }
 
-  test('weeks before the mission started are skipped, not counted as 0%', () async {
+  test('weeks before the habit started are skipped, not counted as 0%', () async {
     // Clean every day for the last 12 days.
     final a = Analytics(await storeWith(startedDaysAgo: 12, done: (_) => true));
-    final m = a.missions.single;
+    final m = a.trends.single;
     // At most 3 calendar weeks touch the last 12 days; the rest have no data.
     expect(m.weekly.where((w) => w != null).length, lessThanOrEqualTo(3));
     expect(m.weekly.first, isNull);
@@ -50,7 +50,7 @@ void main() {
 
   test('weekday heatmap shows data after only a week or two', () async {
     final a = Analytics(await storeWith(startedDaysAgo: 10, done: (ago) => ago.isEven));
-    final m = a.missions.single;
+    final m = a.trends.single;
     expect(m.weekday.where((v) => v != null).length, 7);
     // With under 3 days per weekday there is no "weakest day" claim yet.
     expect(m.worstDay, isNull);

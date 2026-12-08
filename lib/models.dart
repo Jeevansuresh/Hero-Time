@@ -39,29 +39,29 @@ String newId() => DateTime.now().microsecondsSinceEpoch.toRadixString(36);
 
 enum HabitKind { build, quit }
 
-/// How hard the coach pushes on a mission when it slips.
-enum MissionPriority { critical, important, lighter }
+/// How hard the coach pushes on a habit when it slips.
+enum HabitPriority { critical, important, lighter }
 
-extension MissionPriorityLabel on MissionPriority {
+extension HabitPriorityLabel on HabitPriority {
   String get label => switch (this) {
-        MissionPriority.critical => 'Non-negotiable',
-        MissionPriority.important => 'Important',
-        MissionPriority.lighter => 'Lighter',
+        HabitPriority.critical => 'Non-negotiable',
+        HabitPriority.important => 'Important',
+        HabitPriority.lighter => 'Lighter',
       };
   int get weight => switch (this) {
-        MissionPriority.critical => 3,
-        MissionPriority.important => 2,
-        MissionPriority.lighter => 1,
+        HabitPriority.critical => 3,
+        HabitPriority.important => 2,
+        HabitPriority.lighter => 1,
       };
 }
 
-/// Sensible starting priority from a mission's name (gym and doomscrolling hit hardest).
-MissionPriority defaultPriority(String name) {
+/// Sensible starting priority from a habit's name (gym and doomscrolling hit hardest).
+HabitPriority defaultPriority(String name) {
   if (RegExp(r'gym|workout|train|lift|scroll|phone|reels|social', caseSensitive: false).hasMatch(name)) {
-    return MissionPriority.critical;
+    return HabitPriority.critical;
   }
-  if (RegExp(r'sleep|bed|rest', caseSensitive: false).hasMatch(name)) return MissionPriority.lighter;
-  return MissionPriority.important;
+  if (RegExp(r'sleep|bed|rest', caseSensitive: false).hasMatch(name)) return HabitPriority.lighter;
+  return HabitPriority.important;
 }
 
 /// One of the three daily accountability reminders.
@@ -84,14 +84,14 @@ class Habit {
     required this.tags,
     required this.createdDay,
     this.why = '',
-    MissionPriority? priority,
+    HabitPriority? priority,
   }) : priority = priority ?? defaultPriority(name);
 
-  MissionPriority priority;
+  HabitPriority priority;
 
   final String id;
 
-  /// "Why this matters to you", quoted back by the coach when this mission slips.
+  /// "Why this matters to you", quoted back by the coach when this habit slips.
   String why;
   String name;
   String emoji;
@@ -135,7 +135,7 @@ class Habit {
         tags: ((j['tags'] as List?) ?? const []).map((e) => e.toString()).toList(),
         createdDay: (j['createdDay'] as num?)?.toInt() ?? todayKey(),
         why: (j['why'] ?? '') as String,
-        priority: MissionPriority.values.where((p) => p.name == j['priority']).firstOrNull,
+        priority: HabitPriority.values.where((p) => p.name == j['priority']).firstOrNull,
       );
 
   Habit copy() => Habit.fromJson(toJson());
@@ -186,11 +186,14 @@ class Settings {
   List<ReminderSlot> slots = [ReminderSlot(true, 6, 0), ReminderSlot(true, 12, 0), ReminderSlot(true, 22, 0)];
   bool skipIfLogged = true;
   bool unlockAll = false;
-  String petName = 'Ben';
-  String alien = 'heatblast';
+
+  /// Your first name, used in greetings and by the coach. Empty = no name.
+  /// (Stored as 'petName' so older backups keep working.)
+  String petName = '';
   bool sound = true;
-  bool music = true;
-  String? musicTrack; // id of the chosen lobby track (tracks live on the phone)
+
+  /// What to call you in copy: your name, or a neutral fallback.
+  String get displayName => petName.trim().isEmpty ? 'there' : petName.trim();
 
   Map<String, dynamic> toJson() => {
         'reminderOn': reminderOn,
@@ -198,47 +201,24 @@ class Settings {
         'skipIfLogged': skipIfLogged,
         'unlockAll': unlockAll,
         'petName': petName,
-        'alien': alien,
         'sound': sound,
-        'music': music,
-        'musicTrack': musicTrack,
       };
 
-  static Settings fromJson(Map<String, dynamic> j) => Settings()
-    ..reminderOn = (j['reminderOn'] ?? true) as bool
-    ..slots = j['slots'] is List && (j['slots'] as List).length == 3
-        ? [for (final x in j['slots'] as List) ReminderSlot.fromJson(x as List)]
-        : [ReminderSlot(true, 6, 0), ReminderSlot(true, 12, 0), ReminderSlot(true, 22, 0)]
-    ..skipIfLogged = (j['skipIfLogged'] ?? true) as bool
-    ..unlockAll = (j['unlockAll'] ?? false) as bool
-    ..petName = ((j['petName'] ?? 'Ben') as String) == 'Ember' ? 'Ben' : (j['petName'] ?? 'Ben') as String
-    ..alien = (j['alien'] ?? 'heatblast') as String
-    ..sound = (j['sound'] ?? true) as bool
-    ..music = (j['music'] ?? true) as bool
-    ..musicTrack = j['musicTrack'] as String?;
+  /// Older versions stored a companion name that defaulted to "Ben" (or "Ember");
+  /// those defaults are treated as "no name set". Unknown keys are ignored.
+  static Settings fromJson(Map<String, dynamic> j) {
+    final name = (j['petName'] ?? '').toString().trim();
+    return Settings()
+      ..reminderOn = (j['reminderOn'] ?? true) as bool
+      ..slots = j['slots'] is List && (j['slots'] as List).length == 3
+          ? [for (final x in j['slots'] as List) ReminderSlot.fromJson(x as List)]
+          : [ReminderSlot(true, 6, 0), ReminderSlot(true, 12, 0), ReminderSlot(true, 22, 0)]
+      ..skipIfLogged = (j['skipIfLogged'] ?? true) as bool
+      ..unlockAll = (j['unlockAll'] ?? false) as bool
+      ..petName = (name == 'Ben' || name == 'Ember') ? '' : name
+      ..sound = (j['sound'] ?? true) as bool;
+  }
 }
-
-/// A lobby music track: either bundled with the app ([asset]) or added from the
-/// phone ([path], copied into the app's own storage and never uploaded).
-class Track {
-  Track({required this.id, required this.name, this.path = '', this.asset});
-  final String id;
-  String name;
-  final String path;
-  final String? asset; // e.g. 'music/classic_instrumental.ogg'
-
-  bool get builtIn => asset != null;
-
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'path': path};
-  static Track fromJson(Map<String, dynamic> j) =>
-      Track(id: j['id'] as String, name: (j['name'] ?? 'Track') as String, path: j['path'] as String);
-}
-
-/// Lobby tracks that ship with the app. The first one is the default.
-final builtInTracks = <Track>[
-  Track(id: 'builtin_classic', name: 'Classic Instrumental', asset: 'music/classic_instrumental.ogg'),
-  Track(id: 'builtin_tamil', name: 'Title Song (Tamil)', asset: 'music/title_song_tamil.ogg'),
-];
 
 List<Habit> defaultHabits() {
   final t = todayKey();

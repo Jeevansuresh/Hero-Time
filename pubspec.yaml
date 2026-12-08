@@ -1,5 +1,5 @@
 name: ember
-description: Hero Time, a Ben 10 themed habit tracker. Log missions, charge the Omnitrix, unlock alien DNA.
+description: Hero Time, a personal habit tracker with analytics, insights and an AI coach.
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -14,9 +14,6 @@ dependencies:
   timezone: ^0.9.4
   google_fonts: ^6.2.1
   audioplayers: ^6.1.0
-  image_picker: ^1.2.3
-  file_picker: ^13.3.3
-  path_provider: ^2.1.6
   http: ^1.6.0
   flutter_secure_storage: ^11.2.0
 
@@ -37,6 +34,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/sfx/
-    - assets/brand/
-    - assets/aliens/
-    - assets/music/
+    - assets/icon/

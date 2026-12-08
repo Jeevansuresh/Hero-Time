@@ -20,8 +20,8 @@ List<double> trendOf(List<double?> v) {
   return first < 0 ? const [] : [for (final x in v.skip(first)) x ?? 0];
 }
 
-class MissionStats {
-  MissionStats(this.h);
+class HabitTrend {
+  HabitTrend(this.h);
   final Habit h;
 
   /// Successes per week: last 2 weeks, and the 6 weeks before that (your "usual").
@@ -38,7 +38,7 @@ class MissionStats {
   final List<int> weekdayN = List.filled(7, 0);
 
   /// Share of the weekly goal hit, oldest → newest (12 weeks). Null for weeks before
-  /// you started this mission; partial weeks (the first one, this one) count fairly.
+  /// you started this habit; partial weeks (the first one, this one) count fairly.
   final List<double?> weekly = [];
 
   /// Misses with a note, newest first.
@@ -49,7 +49,7 @@ class MissionStats {
 
   double? get change => usual == null || usual == 0 ? null : (recent - usual!) / usual!;
 
-  /// Slipping: well below your usual, or a long gap on a mission you do most days.
+  /// Slipping: well below your usual, or a long gap on a habit you do most days.
   bool get slipping => (change != null && change! <= -0.4) || ((sinceLast ?? 99) >= 5 && h.target >= 3 && (usual ?? 0) > 0);
   bool get improving => change != null && change! >= 0.15 && recent > 0;
 
@@ -89,14 +89,14 @@ class Connection {
 class Analytics {
   Analytics(this.store) : today = todayKey() {
     for (final h in store.habits) {
-      missions.add(_mission(h));
+      trends.add(_trend(h));
     }
     connections = _connections();
   }
 
   final AppStore store;
   final int today;
-  final List<MissionStats> missions = [];
+  final List<HabitTrend> trends = [];
   late final List<Connection> connections;
 
   bool ok(Habit h, int d) => store.entry(h.id, d)?.done == true;
@@ -120,8 +120,8 @@ class Analytics {
     return n / ((last - first + 1) / 7);
   }
 
-  MissionStats _mission(Habit h) {
-    final m = MissionStats(h);
+  HabitTrend _trend(Habit h) {
+    final m = HabitTrend(h);
     final start = _start(h);
     m.recent = _perWeek(h, 0, 13, start);
     if (start <= today - 21) m.usual = _perWeek(h, 14, 55, start);
@@ -234,10 +234,10 @@ class Analytics {
     return out;
   }
 
-  /// Share of weekly goals hit across all missions, oldest → newest (12 weeks).
-  /// Null for weeks before any mission started.
+  /// Share of weekly goals hit across all habits, oldest → newest (12 weeks).
+  /// Null for weeks before any habit started.
   List<double?> get overallWeekly => [
-        for (var i = 0; i < 12; i++) avgOf([for (final m in missions) m.weekly[i]])
+        for (var i = 0; i < 12; i++) avgOf([for (final m in trends) m.weekly[i]])
       ];
 
   ({int done, int missed}) counts(int days) {
@@ -252,7 +252,7 @@ class Analytics {
     return (done: done, missed: missed);
   }
 
-  /// The mission with the most ✕ marks in the last [days], and how many.
+  /// The habit with the most ✕ marks in the last [days], and how many.
   ({Habit? habit, int count}) mostMissed(int days) {
     Habit? top;
     var best = 0;
@@ -269,7 +269,7 @@ class Analytics {
     return (habit: top, count: best);
   }
 
-  /// Check-in consistency: days where every mission that existed was logged (✓ or ✕).
+  /// Check-in consistency: days where every habit that existed was logged (✓ or ✕).
   /// Today only counts once it's fully logged, since the day isn't over.
   ({int logged, int total}) checkInDays(int days) {
     var n = 0, total = 0;
@@ -285,24 +285,24 @@ class Analytics {
     return (logged: n, total: total);
   }
 
-  MissionStats? get biggestRisk {
-    final s = missions.where((m) => m.slipping).toList()
+  HabitTrend? get biggestRisk {
+    final s = trends.where((m) => m.slipping).toList()
       ..sort((a, b) => (a.change ?? 0).compareTo(b.change ?? 0));
     return s.isEmpty ? null : s.first;
   }
 
   /// The numbers the AI coach gets (and nothing else).
-  Map<String, dynamic> toStats(String heroName) {
+  Map<String, dynamic> toStats(String userName) {
     String r1(double x) {
       final v = (x * 10).round() / 10;
       return v == v.roundToDouble() ? v.toInt().toString() : v.toString();
     }
 
     return {
-      'name': heroName,
+      'name': userName,
       'week': 'Week of ${fmtDay(weekStartOf(today))}',
-      'missions': [
-        for (final m in missions)
+      'habits': [
+        for (final m in trends)
           {
             'name': m.h.name,
             'kind': m.h.isQuit ? 'quit (a success is a clean day)' : 'build',

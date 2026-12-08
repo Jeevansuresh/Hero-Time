@@ -63,7 +63,7 @@ class _LogSheetState extends State<LogSheet> {
         data: Theme.of(c).copyWith(
           colorScheme: Theme.of(c).colorScheme.copyWith(
                 primary: Color(widget.habit.color),
-                onPrimary: const Color(0xFF0B0B0F),
+                onPrimary: AppColors.ink,
                 surface: AppColors.cardHi,
                 onSurface: AppColors.text,
               ),
@@ -213,11 +213,11 @@ class _LogSheetState extends State<LogSheet> {
                     onPressed: () => _save(s),
                     style: FilledButton.styleFrom(
                       backgroundColor: color,
-                      foregroundColor: const Color(0xFF0B0B0F),
+                      foregroundColor: AppColors.ink,
                       minimumSize: const Size(64, 52),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     ),
-                    child: Text('Save', style: ui(15.5, weight: FontWeight.w700, color: const Color(0xFF0B0B0F))),
+                    child: Text('Save', style: ui(15.5, weight: FontWeight.w700, color: AppColors.ink)),
                   ),
                 ),
               ],

@@ -59,7 +59,7 @@ void main() {
     final s = AppStore();
     await s.load();
     final f = Coach.facts(s);
-    final m = (f['missions'] as List).single as Map;
+    final m = (f['habits'] as List).single as Map;
     expect(f['name'], 'Jeevan');
     expect(m['priority'], 'Non-negotiable');
     expect(m['why'], 'Get strong');

@@ -62,10 +62,10 @@ class _TabBar extends StatelessWidget {
   final ValueChanged<int> onTap;
 
   static const _items = [
-    (Icons.home_outlined, Icons.home_rounded, 'HOME'),
-    (Icons.bar_chart_rounded, Icons.bar_chart_rounded, 'ANALYTICS'),
-    (Icons.hourglass_empty_rounded, Icons.hourglass_full_rounded, 'INSIGHTS'),
-    (Icons.settings_outlined, Icons.settings_rounded, 'SETTINGS'),
+    (Icons.home_outlined, Icons.home_rounded, 'Today'),
+    (Icons.insert_chart_outlined_rounded, Icons.insert_chart_rounded, 'Analytics'),
+    (Icons.auto_awesome_outlined, Icons.auto_awesome, 'Insights'),
+    (Icons.settings_outlined, Icons.settings_rounded, 'Settings'),
   ];
 
   @override
@@ -76,10 +76,10 @@ class _TabBar extends StatelessWidget {
         width: 340,
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
-          color: const Color(0xE60A0F0C),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFF26342C)),
-          boxShadow: const [BoxShadow(color: Color(0x8C000000), blurRadius: 28, offset: Offset(0, 10))],
+          color: const Color(0xF2141417),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: AppColors.border),
+          boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 30, offset: Offset(0, 12))],
         ),
         child: Row(
           children: [
@@ -92,8 +92,8 @@ class _TabBar extends StatelessWidget {
                     duration: const Duration(milliseconds: 200),
                     padding: const EdgeInsets.fromLTRB(0, 7, 0, 5),
                     decoration: BoxDecoration(
-                      color: i == index ? AppColors.green.withValues(alpha: 0.1) : Colors.transparent,
-                      borderRadius: BorderRadius.circular(16),
+                      color: i == index ? Colors.white.withValues(alpha: 0.06) : Colors.transparent,
+                      borderRadius: BorderRadius.circular(18),
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -103,8 +103,7 @@ class _TabBar extends StatelessWidget {
                           children: [
                             Icon(i == index ? _items[i].$2 : _items[i].$1,
                                 size: 20,
-                                color: i == index ? AppColors.green : AppColors.faint,
-                                shadows: i == index ? [Shadow(color: AppColors.green.withValues(alpha: 0.6), blurRadius: 8)] : null),
+                                color: i == index ? AppColors.green : AppColors.faint),
                             if (i == 2 && alert)
                               Positioned(
                                 right: -3,
@@ -119,8 +118,7 @@ class _TabBar extends StatelessWidget {
                         ),
                         const SizedBox(height: 3),
                         Text(_items[i].$3,
-                            style: eyebrow(size: 8.5, color: i == index ? AppColors.green : AppColors.faint)
-                                .copyWith(fontWeight: FontWeight.w700, letterSpacing: .8)),
+                            style: ui(10, weight: FontWeight.w600, color: i == index ? AppColors.text : AppColors.faint)),
                       ],
                     ),
                   ),

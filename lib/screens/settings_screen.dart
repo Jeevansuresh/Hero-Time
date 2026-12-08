@@ -6,7 +6,6 @@ import '../notifications.dart';
 import '../sfx.dart';
 import '../store.dart';
 import '../theme.dart';
-import 'lobby_music_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, this.inTab = false});
@@ -25,12 +24,12 @@ class SettingsScreen extends StatelessWidget {
 
     return AppScaffold(
       appBar: inTab
-          ? flatAppBar('Settings', titleWidget: Text('SETTINGS', style: heading(18).copyWith(letterSpacing: 3)))
+          ? flatAppBar('Settings', titleWidget: Text('Settings', style: heading(26)))
           : flatAppBar('Settings'),
       body: ListView(
         padding: EdgeInsets.fromLTRB(20, 0, 20, inTab ? 110 : 48),
         children: [
-          const SectionLabel('Reminder'),
+          const SectionLabel('Reminders'),
           _Group(children: [
             _Switch(
               title: 'Daily reminders',
@@ -73,7 +72,7 @@ class SettingsScreen extends StatelessWidget {
               ),
             _Switch(
               title: 'Skip the night one if logged',
-              subtitle: 'No night ping once every mission is logged',
+              subtitle: 'No night ping once every habit is logged',
               value: st.skipIfLogged,
               onChanged: st.reminderOn ? (v) => s.updateSettings((x) => x.skipIfLogged = v) : null,
             ),
@@ -82,7 +81,7 @@ class SettingsScreen extends StatelessWidget {
               trailing: const Icon(Icons.notifications_active_outlined, size: 20, color: AppColors.muted),
               onTap: () async {
                 await Reminders.requestPermission();
-                await Reminders.showTest(st.petName);
+                await Reminders.showTest();
               },
             ),
             _Tile(
@@ -91,41 +90,36 @@ class SettingsScreen extends StatelessWidget {
               trailing: const Icon(Icons.alarm_rounded, size: 20, color: AppColors.muted),
               onTap: () async {
                 await Reminders.requestPermission();
-                final ok = await Reminders.testInOneMinute(st.petName);
+                final ok = await Reminders.testInOneMinute();
                 toast(ok ? 'Scheduled. Close the app; it should arrive in about a minute.' : "Couldn't schedule it. Check notification permission.");
               },
             ),
           ]),
           const SectionLabel('AI coach'),
           const _Group(children: [_ApiKeyTile()]),
-          const SectionLabel('Customise'),
+          const SectionLabel('Personal'),
           _Group(children: [
             _Tile(
-              title: 'Hero name',
-              trailing: Text(st.petName, style: ui(14, color: AppColors.muted)),
+              title: 'Your name',
+              subtitle: 'Used in greetings and by the coach',
+              trailing: Text(st.petName.isEmpty ? 'Not set' : st.petName, style: ui(14, color: AppColors.muted)),
               onTap: () async {
-                final n = await promptText(context, title: 'Name your hero', initial: st.petName);
-                if (n != null && n.trim().isNotEmpty) s.updateSettings((x) => x.petName = n.trim());
+                final n = await promptText(context, title: 'Your name', initial: st.petName, hint: 'First name');
+                if (n != null) s.updateSettings((x) => x.petName = n.trim());
               },
             ),
             _Switch(
               title: 'Sound effects',
-              subtitle: 'Ticks, level-ups, unlocks and transforms',
+              subtitle: 'Subtle sounds when you log and level up',
               value: st.sound,
               onChanged: (v) {
                 s.updateSettings((x) => x.sound = v);
                 if (v) Sfx.play('check');
               },
             ),
-            _Tile(
-              title: 'Lobby music',
-              subtitle: st.music ? s.selectedTrack.name : 'Off',
-              trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LobbyMusicScreen())),
-            ),
             _Switch(
-              title: 'Unlock everything',
-              subtitle: 'Skip level gates for DNA, mission slots and colours',
+              title: 'Remove level limits',
+              subtitle: 'Every habit slot and colour, without levelling up',
               value: st.unlockAll,
               onChanged: (v) => s.updateSettings((x) => x.unlockAll = v),
             ),
@@ -174,9 +168,9 @@ class SettingsScreen extends StatelessWidget {
             ),
           ]),
           const SizedBox(height: 28),
-          Center(child: OmnitrixLogo(size: 40, opacity: 0.9)),
+          const Center(child: AppLogo(size: 40)),
           const SizedBox(height: 12),
-          Center(child: Text('HERO TIME', style: heading(13, color: AppColors.muted).copyWith(letterSpacing: 3))),
+          Center(child: Text('Hero Time', style: heading(14, color: AppColors.muted))),
           const SizedBox(height: 4),
           Center(child: Text('Everything stays on this device', style: ui(11.5, color: AppColors.faint))),
         ],

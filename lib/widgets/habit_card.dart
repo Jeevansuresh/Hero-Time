@@ -192,12 +192,11 @@ class MarkButton extends StatelessWidget {
               shape: BoxShape.circle,
               color: selected ? color : Colors.transparent,
               border: Border.all(color: selected ? color : color.withValues(alpha: 0.4), width: 2),
-              boxShadow: selected ? [BoxShadow(color: color.withValues(alpha: 0.45), blurRadius: 14)] : null,
             ),
             child: Icon(
               icon,
               size: size * 0.5,
-              color: selected ? const Color(0xFF0B0B0F) : color.withValues(alpha: 0.75),
+              color: selected ? AppColors.ink : color.withValues(alpha: 0.75),
             ),
           ),
         ),
@@ -273,7 +272,7 @@ class _DayDot extends StatelessWidget {
             child: state == null
                 ? Text('${date.day}', style: ui(11.5, weight: FontWeight.w600, color: AppColors.muted))
                 : Icon(state! ? Icons.check_rounded : Icons.close_rounded,
-                    size: 16, color: state! ? const Color(0xFF0B0B0F) : AppColors.danger),
+                    size: 16, color: state! ? AppColors.ink : AppColors.danger),
           ),
         ],
       ),

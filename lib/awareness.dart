@@ -1,7 +1,7 @@
 import 'models.dart';
 import 'store.dart';
 
-/// Straight talk from the log. Reads each mission's recent ✓ / ✕ days and turns them
+/// Straight talk from the log. Reads each habit's recent ✓ / ✕ days and turns them
 /// into plain sentences: what's happening, what it costs you, and what to do today.
 /// Everything runs on the phone; no AI, no internet.
 
@@ -43,7 +43,7 @@ const _kinds = <String, _Kind>{
   ),
   'sleep': _Kind(
     r'sleep|bed|rest',
-    ["Bad sleep makes tomorrow's gym harder and tomorrow's cravings stronger.", 'Short nights make every other mission harder.'],
+    ["Bad sleep makes tomorrow's gym harder and tomorrow's cravings stronger.", 'Short nights make every other habit harder.'],
     ['Good sleep is quietly carrying everything else.'],
     ['Phone down by 11:30 tonight.'],
     night: 'Phone down by 11:30. Sleep is what makes tomorrow work.',
@@ -63,7 +63,7 @@ const _kinds = <String, _Kind>{
 
 String _pick(List<String> l, int salt) => l[salt.abs() % l.length];
 
-/// The read on one mission.
+/// The read on one habit.
 class Read {
   Read({
     required this.h,
@@ -99,7 +99,7 @@ class Read {
 class Awareness {
   Awareness(this.store, {int? salt})
       : today = todayKey(),
-        name = store.settings.petName {
+        name = store.settings.petName.trim() {
     final s = salt ?? today;
     for (var i = 0; i < store.habits.length; i++) {
       reads.add(_read(store.habits[i], s + i));
@@ -111,6 +111,9 @@ class Awareness {
   final AppStore store;
   final int today;
   final String name;
+
+  /// ", Jeevan" when a name is set, otherwise nothing.
+  String get _n => name.isEmpty ? '' : ', $name';
   final List<Read> reads = [];
   late final List<Read> fix, keep;
 
@@ -150,13 +153,13 @@ class Awareness {
     String head;
     if (missRun >= 3 && !everOk) {
       sev = 3;
-      head = kindId == 'gym' ? '$missRun days. Not one gym session, $name.' : '$missRun days and not one clean day on $thing, $name.';
+      head = kindId == 'gym' ? '$missRun days. Not one gym session$_n.' : '$missRun days and not one clean day on $thing$_n.';
     } else if (missRun >= 3) {
       sev = 3;
-      head = h.isQuit ? "$missRun days in a row you've given in to $thing, $name." : '$missRun days in a row without $thing, $name.';
+      head = h.isQuit ? "$missRun days in a row you've given in to $thing$_n." : '$missRun days in a row without $thing$_n.';
     } else if (zero && fails3 >= 2) {
       sev = 3;
-      head = 'You failed $thing $fails3 of the last 3 days, $name.';
+      head = 'You failed $thing $fails3 of the last 3 days$_n.';
     } else if (todayE != null && !todayE.done) {
       sev = 2;
       head = todayE.note.trim().isNotEmpty
@@ -165,7 +168,7 @@ class Awareness {
     } else if (okWeek < (h.target * 0.7).ceil()) {
       sev = 2;
       head = kindId == 'sleep'
-          ? "Only $okWeek good nights out of the last 7, $name. Every other night isn't a habit."
+          ? "Only $okWeek good nights out of the last 7$_n. Every other night isn't a habit."
           : "Only $okWeek of the last 7 days on $thing. That's a coin flip, not a habit.";
     } else if (yest != null && !yest.done && todayE?.done == true) {
       sev = 1;
@@ -203,16 +206,32 @@ class Awareness {
   /// One line for the top of Insights.
   ({String title, String body, bool ok}) get verdict {
     if (fix.isEmpty) {
-      return (title: "Everything is on track, $name. Don't get comfortable.", body: 'Stack another day. Then another.', ok: true);
+      return (title: "Everything is on track$_n. Don't get comfortable.", body: 'Stack another day. Then another.', ok: true);
     }
     final next = fix.length > 1 ? '${fix[1].label} is next.' : 'Everything else is holding.';
     final body = keep.isEmpty
         ? 'Nothing is going well right now. Pick one thing and win it today.'
         : "${keep.map((r) => r.label).join(' and ')} ${keep.length > 1 ? 'are' : 'is'} going well. Don't let the slips drag ${keep.length > 1 ? 'them' : 'it'} down.";
-    return (title: '${fix.first.label} is the problem, $name. $next', body: body, ok: false);
+    return (title: '${fix.first.label} is the problem$_n. $next', body: body, ok: false);
   }
 
   static const _tempting = {'sugar', 'eat', 'scroll'};
+
+  /// Every habit's mark for [day] in one line, e.g. "Gym ✕ · Sleep well ✓ · Eat clean –".
+  String rollCall(int day) => [
+        for (final h in store.habits)
+          '${h.name} ${switch (store.entry(h.id, day)?.done) { true => '✓', false => '✕', null => '–' }}'
+      ].join(' · ');
+
+  /// Habits going well, by name, for a line of praise. Null when nothing is.
+  String? get praise {
+    final good = keep.where((r) => r.okRun >= 3 || r.week.where((v) => v == true).length >= (r.h.target * 0.85).ceil()).toList();
+    if (good.isEmpty) return null;
+    final names = good.map((r) => r.h.name).toList();
+    final list = names.length == 1 ? names.first : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+    final verb = names.length == 1 ? 'is' : 'are';
+    return fix.isEmpty ? 'Every habit is on track, well done. $list $verb going strong.' : 'Credit where due: $list $verb going strong.';
+  }
 
   /// The three daily reminders. [forToday] adds what's still open today to the night one.
   List<({String title, String body})> reminders({required bool forToday}) {
@@ -227,8 +246,9 @@ class Awareness {
       morningBody = '${morning.headline} ${morning.cost.split('. ').first.replaceAll(RegExp(r'\.$'), '')}. ${morning.act}';
     } else if (best != null) {
       morningBody = "${best.headline} Don't break it today.";
+      if (praise != null) morningBody += ' ${praise!}';
     } else {
-      morningBody = 'New day. Every mission starts at zero. Win the first one early.';
+      morningBody = 'New day. Every habit starts at zero. Win the first one early.';
     }
 
     String middayBody;
@@ -240,19 +260,23 @@ class Awareness {
       middayBody = 'Halfway through the day. Stay sharp this afternoon.';
     }
 
-    var night = 'Be honest: ✓ or ✕.';
+    var night = 'Log every habit, honestly: ✓ or ✕.';
     if (forToday) {
-      final open = store.pendingToday.length;
-      night = open == 0 ? 'Everything is logged. Good.' : '$open mission${open == 1 ? '' : 's'} still open. Be honest: ✓ or ✕.';
+      final open = store.pendingToday.map((h) => h.name).toList();
+      night = open.isEmpty ? 'Everything is logged. Good.' : 'Still open: ${open.join(', ')}. Be honest: ✓ or ✕.';
     }
     final gym = fix.where((r) => r.kind == 'gym' && r.missRun > 0).firstOrNull;
     if (gym != null) night += " If the gym is ✕ again, that's ${gym.missRun + 1} days.";
     night += ' $nightLine';
 
+    // The morning one always covers every habit: yesterday's marks, in one line.
+    if (store.habits.length > 1) morningBody += ' Yesterday: ${rollCall(today - 1)}.';
+    if (fix.isNotEmpty && praise != null && morning != null) middayBody += ' ${praise!}';
+
     return [
-      (title: '⌚ Morning brief, $name', body: morningBody),
-      (title: '⌚ Midday check', body: middayBody),
-      (title: '⌚ Log your day, $name', body: night),
+      (title: 'Morning brief$_n', body: morningBody),
+      (title: 'Midday check', body: middayBody),
+      (title: 'Log your day$_n', body: night),
     ];
   }
 }

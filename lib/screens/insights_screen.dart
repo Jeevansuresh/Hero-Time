@@ -34,12 +34,12 @@ class InsightsScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 110),
           children: [
-            Text('INSIGHTS', style: heading(18).copyWith(letterSpacing: 3)),
+            Text('Insights', style: heading(28)),
             const SizedBox(height: 3),
             Text('Written by Claude from your log', style: ui(12.5, color: AppColors.muted)),
             const SizedBox(height: 16),
             if (s.habits.isEmpty)
-              Center(child: Text('Add a mission on Home first.', style: ui(14, color: AppColors.muted)))
+              Center(child: Text('Add a habit on Home first.', style: ui(14, color: AppColors.muted)))
             else ...[
               _Status(brief: b, onRetry: () => Coach.refresh(s, force: true)),
               if (b != null) _Verdict(title: b.verdict.title, body: b.verdict.body, ok: a.fix.isEmpty),
@@ -181,7 +181,7 @@ class _Verdict extends StatelessWidget {
         const SizedBox(height: 10),
         Text(title, style: ui(21, weight: FontWeight.w700, height: 1.3)),
         const SizedBox(height: 10),
-        Text(body, style: ui(14, color: const Color(0xFFC9D3CB), height: 1.5)),
+        Text(body, style: ui(14, color: const Color(0xFFCFCFD6), height: 1.5)),
       ]),
     );
   }
@@ -190,18 +190,18 @@ class _Verdict extends StatelessWidget {
 class _ReadCard extends StatelessWidget {
   const _ReadCard({required this.r, this.ai});
   final Read r;
-  final MissionCard? ai;
+  final CoachCard? ai;
 
   @override
   Widget build(BuildContext context) {
     final h = r.h;
     final color = Color(h.color);
     final crit = r.severity >= 3;
-    final edge = r.bad ? (crit ? AppColors.danger : const Color(0xFFFFB020)) : AppColors.green;
+    final edge = r.bad ? (crit ? AppColors.danger : AppColors.warn) : AppColors.green;
     final (chipText, chipColor) = switch (h.priority) {
-      MissionPriority.critical => ('NON-NEGOTIABLE', AppColors.danger),
-      MissionPriority.important => ('IMPORTANT', const Color(0xFFFFB020)),
-      MissionPriority.lighter => ('LIGHTER', AppColors.muted),
+      HabitPriority.critical => ('NON-NEGOTIABLE', AppColors.danger),
+      HabitPriority.important => ('IMPORTANT', AppColors.warn),
+      HabitPriority.lighter => ('LIGHTER', AppColors.muted),
     };
     final days = <String>[];
     for (var i = 6; i >= 0; i--) {
@@ -245,7 +245,7 @@ class _ReadCard extends StatelessWidget {
           const SizedBox(height: 14),
           Text(ai!.headline, style: ui(r.bad ? 18.5 : 16.5, weight: FontWeight.w800, height: 1.3)),
           const SizedBox(height: 8),
-          Text(ai!.body, style: ui(14, color: const Color(0xFFC9D3CB), height: 1.5)),
+          Text(ai!.body, style: ui(14, color: const Color(0xFFCFCFD6), height: 1.5)),
         ],
         if (r.bad && h.why.trim().isNotEmpty) ...[
           const SizedBox(height: 6),
@@ -284,14 +284,14 @@ class _ReadCard extends StatelessWidget {
                       color: switch (r.week[i]) {
                         true => color,
                         false => AppColors.danger.withValues(alpha: .15),
-                        null => const Color(0xFF141C17),
+                        null => AppColors.empty,
                       },
                     ),
                     child: Text(
                       switch (r.week[i]) { true => '✓', false => '✕', null => '' },
                       style: ui(11,
                           weight: FontWeight.w800,
-                          color: r.week[i] == true ? const Color(0xFF0B0F05) : AppColors.danger),
+                          color: r.week[i] == true ? AppColors.ink : AppColors.danger),
                     ),
                   ),
                 ]),
@@ -321,14 +321,14 @@ class _Notif extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFF1A1F1C),
+                color: AppColors.cardHi,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFF2A332D)),
+                border: Border.all(color: AppColors.border),
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(title, style: ui(14, weight: FontWeight.w700)),
                 const SizedBox(height: 4),
-                Text(body, style: ui(13.5, color: const Color(0xFFD5DCD6), height: 1.45)),
+                Text(body, style: ui(13.5, color: const Color(0xFFD9D9DF), height: 1.45)),
               ]),
             ),
           ]),

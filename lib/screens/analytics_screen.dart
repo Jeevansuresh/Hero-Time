@@ -32,7 +32,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     final c = a.counts(w * 7);
     final ci = a.checkInDays(w * 7);
     final top = a.mostMissed(w * 7);
-    final tagged = a.missions.where((m) => m.tags.isNotEmpty && m.tags.values.any((n) => n > 0)).toList();
+    final tagged = a.trends.where((m) => m.tags.isNotEmpty && m.tags.values.any((n) => n > 0)).toList();
 
     return AppScaffold(
       body: SafeArea(
@@ -44,7 +44,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('ANALYTICS', style: heading(18).copyWith(letterSpacing: 3)),
+                    Text('Analytics', style: heading(28)),
                     const SizedBox(height: 3),
                     Text('Your log, in numbers', style: ui(12.5, color: AppColors.muted)),
                   ]),
@@ -55,7 +55,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             if (s.habits.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 40),
-                child: Center(child: Text('Add a mission on Home to see analytics.', style: ui(14, color: AppColors.muted))),
+                child: Center(child: Text('Add a habit on Home to see analytics.', style: ui(14, color: AppColors.muted))),
               )
             else ...[
               const SizedBox(height: 18),
@@ -104,15 +104,15 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     value: '${c.missed}',
                     sub: top.habit == null ? 'none' : '${top.habit!.name} ${top.count}'),
               ]),
-              SectionLabel('Missions', trailing: Text('last $w weeks', style: ui(11, color: AppColors.faint))),
+              SectionLabel('Habits', trailing: Text('last $w weeks', style: ui(11, color: AppColors.faint))),
               Panel(
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
                 child: Column(children: [
-                  for (final m in a.missions) _MissionRow(m: m, weeks: w, onTap: () => _detail(context, m)),
+                  for (final m in a.trends) _HabitRow(m: m, weeks: w, onTap: () => _detail(context, m)),
                 ]),
               ),
               SectionLabel('Best and worst days', trailing: Text('% done · 8 weeks', style: ui(11, color: AppColors.faint))),
-              Panel(child: _Heat(missions: a.missions)),
+              Panel(child: _Heat(trends: a.trends)),
               for (final m in tagged) ...[
                 SectionLabel('${m.h.name} split', trailing: Text('from your tags · 4 weeks', style: ui(11, color: AppColors.faint))),
                 Panel(child: _TagBars(m: m)),
@@ -124,7 +124,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     );
   }
 
-  void _detail(BuildContext context, MissionStats m) {
+  void _detail(BuildContext context, HabitTrend m) {
     final color = Color(m.h.color);
     showModalBottomSheet<void>(
       context: context,
@@ -226,7 +226,7 @@ class _Seg extends StatelessWidget {
                   borderRadius: BorderRadius.circular(30),
                 ),
                 child: Text('${w}W',
-                    style: ui(12, weight: FontWeight.w700, color: w == value ? const Color(0xFF0B0F05) : AppColors.muted)),
+                    style: ui(12, weight: FontWeight.w700, color: w == value ? AppColors.ink : AppColors.muted)),
               ),
             ),
         ]),
@@ -253,9 +253,9 @@ class _Stat extends StatelessWidget {
       );
 }
 
-class _MissionRow extends StatelessWidget {
-  const _MissionRow({required this.m, required this.weeks, required this.onTap});
-  final MissionStats m;
+class _HabitRow extends StatelessWidget {
+  const _HabitRow({required this.m, required this.weeks, required this.onTap});
+  final HabitTrend m;
   final int weeks;
   final VoidCallback onTap;
 
@@ -304,14 +304,14 @@ class _MissionRow extends StatelessWidget {
 }
 
 class _Heat extends StatelessWidget {
-  const _Heat({required this.missions});
-  final List<MissionStats> missions;
+  const _Heat({required this.trends});
+  final List<HabitTrend> trends;
 
   @override
   Widget build(BuildContext context) {
-    MissionStats? worstM;
+    HabitTrend? worstM;
     int? worstD;
-    for (final m in missions) {
+    for (final m in trends) {
       final d = m.worstDay;
       if (d == null) continue;
       if (worstM == null || m.weekday[d]! < worstM.weekday[worstD!]!) {
@@ -325,7 +325,7 @@ class _Heat extends StatelessWidget {
         for (final l in weekdayLetters) Expanded(child: Center(child: Text(l, style: ui(11, color: AppColors.muted)))),
       ]),
       const SizedBox(height: 6),
-      for (final m in missions)
+      for (final m in trends)
         Padding(
           padding: const EdgeInsets.only(bottom: 5),
           child: Row(children: [
@@ -351,7 +351,7 @@ class _Heat extends StatelessWidget {
               ),
           ]),
         ),
-      if (missions.any((m) => m.weekdayN.any((n) => n > 0 && n < 3))) ...[
+      if (trends.any((m) => m.weekdayN.any((n) => n > 0 && n < 3))) ...[
         const SizedBox(height: 6),
         Text('Faded squares are based on fewer than 3 days. They firm up as you log.', style: ui(11.5, color: AppColors.faint)),
       ],
@@ -371,7 +371,7 @@ class _Heat extends StatelessWidget {
 
 class _TagBars extends StatelessWidget {
   const _TagBars({required this.m});
-  final MissionStats m;
+  final HabitTrend m;
 
   @override
   Widget build(BuildContext context) {
@@ -416,7 +416,7 @@ class _TagBars extends StatelessWidget {
 
 class _WeekdayBars extends StatelessWidget {
   const _WeekdayBars({required this.m, required this.color});
-  final MissionStats m;
+  final HabitTrend m;
   final Color color;
 
   @override

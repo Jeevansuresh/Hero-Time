@@ -69,13 +69,13 @@ class Reminders {
   }
 
   /// Schedules a real reminder one minute from now, the same way daily ones are.
-  static Future<bool> testInOneMinute(String petName) async {
+  static Future<bool> testInOneMinute() async {
     if (!_ready) return false;
     try {
       await _plugin.zonedSchedule(
         2,
-        '⌚ Hero Time test reminder',
-        'Scheduled reminders work on this phone, $petName.',
+        'Hero Time test reminder',
+        'Scheduled reminders work on this phone.',
         tz.TZDateTime.from(DateTime.now().add(const Duration(minutes: 1)), tz.UTC),
         _details,
         androidScheduleMode: await _mode(),
@@ -88,9 +88,9 @@ class Reminders {
     }
   }
 
-  static Future<void> showTest(String petName) async {
+  static Future<void> showTest() async {
     if (!_ready) return;
-    await _plugin.show(1, '⌚ Hero Time is online', 'Reminders are working, $petName. See you later.', _details);
+    await _plugin.show(1, 'Hero Time', 'Notifications are working.', _details);
   }
 
   /// Serialised so rapid edits don't interleave cancel/schedule calls.

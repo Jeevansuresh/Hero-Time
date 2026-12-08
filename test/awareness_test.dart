@@ -52,11 +52,11 @@ void main() {
 
   test('default priorities: gym and doomscrolling non-negotiable, sleep lighter', () async {
     final a = await load();
-    MissionPriority p(String id) => a.reads.firstWhere((r) => r.h.id == id).h.priority;
-    expect(p('gym'), MissionPriority.critical);
-    expect(p('quit'), MissionPriority.critical);
-    expect(p('sleep'), MissionPriority.lighter);
-    expect(p('sugar'), MissionPriority.important);
+    HabitPriority p(String id) => a.reads.firstWhere((r) => r.h.id == id).h.priority;
+    expect(p('gym'), HabitPriority.critical);
+    expect(p('quit'), HabitPriority.critical);
+    expect(p('sleep'), HabitPriority.lighter);
+    expect(p('sugar'), HabitPriority.important);
   });
 
   test('gym is the top problem, in plain words', () async {
@@ -87,7 +87,7 @@ void main() {
     expect(r, hasLength(3));
     expect(r[0].body, startsWith('12 days. Not one gym session, Jeevan.'));
     expect(r[1].body, contains('doomscrolling'));
-    expect(r[2].title, '⌚ Log your day, Jeevan');
+    expect(r[2].title, 'Log your day, Jeevan');
     expect(r[2].body, contains("that's 13 days"));
   });
 }
