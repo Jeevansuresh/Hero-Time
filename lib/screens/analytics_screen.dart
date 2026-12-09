@@ -44,7 +44,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Analytics', style: heading(28)),
+                    Text('Stats', style: heading(28)),
                     const SizedBox(height: 3),
                     Text('Your log, in numbers', style: ui(12.5, color: AppColors.muted)),
                   ]),
@@ -346,7 +346,7 @@ class _Heat extends StatelessWidget {
                   child: Text(m.weekday[i] == null ? '' : '${(m.weekday[i]! * 100).round()}',
                       style: ui(10.5,
                           weight: FontWeight.w700,
-                          color: (m.weekday[i] ?? 0) > .55 ? const Color(0xB3000000) : AppColors.muted)),
+                          color: (m.weekday[i] ?? 0) > .55 ? AppColors.onAccent : AppColors.muted)),
                 ),
               ),
           ]),
@@ -391,7 +391,7 @@ class _TagBars extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: e.value / max,
                   minHeight: 8,
-                  backgroundColor: Colors.white.withValues(alpha: .06),
+                  backgroundColor: AppColors.empty,
                   valueColor: AlwaysStoppedAnimation(color),
                 ),
               ),

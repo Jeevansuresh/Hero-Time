@@ -169,19 +169,14 @@ class _Verdict extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: c.withValues(alpha: .3)),
-        gradient: RadialGradient(
-          center: const Alignment(1, -1),
-          radius: 1.3,
-          colors: [c.withValues(alpha: .12), AppColors.card],
-        ),
+        color: ok ? AppColors.oliveSoft : AppColors.claySoft,
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text("TODAY'S VERDICT", style: eyebrow(size: 10, color: c).copyWith(fontWeight: FontWeight.w700, letterSpacing: 1.8)),
         const SizedBox(height: 10),
-        Text(title, style: ui(21, weight: FontWeight.w700, height: 1.3)),
+        Text(title, style: heading(22)),
         const SizedBox(height: 10),
-        Text(body, style: ui(14, color: const Color(0xFFCFCFD6), height: 1.5)),
+        Text(body, style: ui(14, color: AppColors.text, height: 1.5)),
       ]),
     );
   }
@@ -196,8 +191,6 @@ class _ReadCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final h = r.h;
     final color = Color(h.color);
-    final crit = r.severity >= 3;
-    final edge = r.bad ? (crit ? AppColors.danger : AppColors.warn) : AppColors.green;
     final (chipText, chipColor) = switch (h.priority) {
       HabitPriority.critical => ('NON-NEGOTIABLE', AppColors.danger),
       HabitPriority.important => ('IMPORTANT', AppColors.warn),
@@ -211,14 +204,9 @@ class _ReadCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: edge.withValues(alpha: r.bad ? .3 : .22)),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [edge.withValues(alpha: .07), AppColors.card],
-          stops: const [0, .6],
-        ),
+        borderRadius: BorderRadius.circular(20),
+        color: AppColors.surface,
+        boxShadow: warmShadow,
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -245,7 +233,7 @@ class _ReadCard extends StatelessWidget {
           const SizedBox(height: 14),
           Text(ai!.headline, style: ui(r.bad ? 18.5 : 16.5, weight: FontWeight.w800, height: 1.3)),
           const SizedBox(height: 8),
-          Text(ai!.body, style: ui(14, color: const Color(0xFFCFCFD6), height: 1.5)),
+          Text(ai!.body, style: ui(14, color: AppColors.text, height: 1.5)),
         ],
         if (r.bad && h.why.trim().isNotEmpty) ...[
           const SizedBox(height: 6),
@@ -257,7 +245,7 @@ class _ReadCard extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: .32),
+              color: AppColors.bg,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: AppColors.border),
             ),
@@ -328,7 +316,7 @@ class _Notif extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(title, style: ui(14, weight: FontWeight.w700)),
                 const SizedBox(height: 4),
-                Text(body, style: ui(13.5, color: const Color(0xFFD9D9DF), height: 1.45)),
+                Text(body, style: ui(13.5, color: AppColors.text, height: 1.45)),
               ]),
             ),
           ]),

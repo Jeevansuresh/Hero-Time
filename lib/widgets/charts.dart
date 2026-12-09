@@ -30,7 +30,7 @@ class _RingPainter extends CustomPainter {
     final base = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
-      ..color = Colors.white.withValues(alpha: 0.07);
+      ..color = AppColors.empty;
     canvas.drawArc(r, 0, math.pi * 2, false, base);
     if (v <= 0) return;
     final p = Paint()
@@ -87,7 +87,7 @@ class _AreaPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size s) {
     if (v.length < 2) return;
-    final grid = Paint()..color = Colors.white.withValues(alpha: 0.05);
+    final grid = Paint()..color = AppColors.line;
     for (final g in [0.0, .5, 1.0]) {
       final y = 6 + (1 - g) * (s.height - 12);
       canvas.drawLine(Offset(0, y), Offset(s.width, y), grid);

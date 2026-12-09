@@ -131,7 +131,7 @@ class Habit {
         emoji: (j['emoji'] ?? '✨') as String,
         kind: j['kind'] == 'quit' ? HabitKind.quit : HabitKind.build,
         target: ((j['target'] as num?)?.toInt() ?? 7).clamp(1, 7).toInt(),
-        color: (j['color'] as num?)?.toInt() ?? habitPalette[0],
+        color: migrateHabitColor((j['color'] as num?)?.toInt() ?? habitPalette[0]),
         tags: ((j['tags'] as List?) ?? const []).map((e) => e.toString()).toList(),
         createdDay: (j['createdDay'] as num?)?.toInt() ?? todayKey(),
         why: (j['why'] ?? '') as String,

@@ -9,7 +9,7 @@ import 'home_screen.dart';
 import 'insights_screen.dart';
 import 'settings_screen.dart';
 
-/// Home · Analytics · Insights · Settings, with a slim floating tab bar.
+/// Today · Insights · Stats · Settings, with a bottom bar on the paper.
 class RootShell extends StatefulWidget {
   const RootShell({super.key});
 
@@ -41,14 +41,9 @@ class _RootShellState extends State<RootShell> {
         children: [
           IndexedStack(
             index: _tab,
-            children: const [HomeScreen(), AnalyticsScreen(), InsightsScreen(), SettingsScreen(inTab: true)],
+            children: const [HomeScreen(), InsightsScreen(), AnalyticsScreen(), SettingsScreen(inTab: true)],
           ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 12 + MediaQuery.of(context).padding.bottom,
-            child: Center(child: _TabBar(index: _tab, alert: alert, onTap: _go)),
-          ),
+          Positioned(left: 0, right: 0, bottom: 0, child: _TabBar(index: _tab, alert: alert, onTap: _go)),
         ],
       ),
     );
@@ -63,63 +58,72 @@ class _TabBar extends StatelessWidget {
 
   static const _items = [
     (Icons.home_outlined, Icons.home_rounded, 'Today'),
-    (Icons.insert_chart_outlined_rounded, Icons.insert_chart_rounded, 'Analytics'),
-    (Icons.auto_awesome_outlined, Icons.auto_awesome, 'Insights'),
+    (Icons.lightbulb_outline_rounded, Icons.lightbulb_rounded, 'Insights'),
+    (Icons.bar_chart_rounded, Icons.bar_chart_rounded, 'Stats'),
     (Icons.settings_outlined, Icons.settings_rounded, 'Settings'),
   ];
 
   @override
   Widget build(BuildContext context) {
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     return Material(
-      color: Colors.transparent,
-      child: Container(
-        width: 340,
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: const Color(0xF2141417),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: AppColors.border),
-          boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 30, offset: Offset(0, 12))],
-        ),
+      color: AppColors.bg,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(8, 6, 8, 8 + MediaQuery.of(context).padding.bottom),
         child: Row(
           children: [
             for (var i = 0; i < _items.length; i++)
               Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onTap(i),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding: const EdgeInsets.fromLTRB(0, 7, 0, 5),
-                    decoration: BoxDecoration(
-                      color: i == index ? Colors.white.withValues(alpha: 0.06) : Colors.transparent,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Stack(
-                          clipBehavior: Clip.none,
+                child: Semantics(
+                  button: true,
+                  selected: i == index,
+                  label: _items[i].$3,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onTap(i),
+                    child: ExcludeSemantics(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(i == index ? _items[i].$2 : _items[i].$1,
-                                size: 20,
-                                color: i == index ? AppColors.green : AppColors.faint),
-                            if (i == 2 && alert)
-                              Positioned(
-                                right: -3,
-                                top: -1,
-                                child: Container(
-                                  width: 7,
-                                  height: 7,
-                                  decoration: const BoxDecoration(color: AppColors.danger, shape: BoxShape.circle),
-                                ),
+                            AnimatedContainer(
+                              duration: reduce ? Duration.zero : const Duration(milliseconds: 200),
+                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: i == index ? AppColors.claySoft : Colors.transparent,
+                                borderRadius: BorderRadius.circular(999),
                               ),
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  Icon(i == index ? _items[i].$2 : _items[i].$1,
+                                      size: 22, color: i == index ? AppColors.clay : AppColors.muted),
+                                  if (i == 1 && alert)
+                                    Positioned(
+                                      right: -3,
+                                      top: -1,
+                                      child: Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: BoxDecoration(
+                                          color: AppColors.clay,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(color: AppColors.bg, width: 1.5),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(_items[i].$3,
+                                style: ui(11,
+                                    weight: i == index ? FontWeight.w600 : FontWeight.w500,
+                                    color: i == index ? AppColors.clay : AppColors.muted)),
                           ],
                         ),
-                        const SizedBox(height: 3),
-                        Text(_items[i].$3,
-                            style: ui(10, weight: FontWeight.w600, color: i == index ? AppColors.text : AppColors.faint)),
-                      ],
+                      ),
                     ),
                   ),
                 ),

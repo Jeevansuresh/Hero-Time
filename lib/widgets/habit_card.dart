@@ -8,7 +8,7 @@ import '../stats.dart';
 import '../store.dart';
 import '../sfx.dart';
 import '../theme.dart';
-import 'heatmap.dart';
+import 'clay.dart';
 
 /// Tick (done) or cross (missed) [day] for [h], with sound, haptics and a snackbar.
 /// Tapping the answer that's already set clears the day. If that day has a note or
@@ -37,7 +37,7 @@ void markDay(BuildContext context, Habit h, int day, bool done) {
   m.showSnackBar(SnackBar(
     persist: false, // snackbars with an action otherwise stay until tapped
     duration: const Duration(seconds: 3),
-    content: Text('${h.emoji}  ${h.name}: ${after ? h.doneLabel : h.missLabel}$when'),
+    content: Text('${h.name}: ${after ? h.doneLabel : h.missLabel}$when'),
     action: SnackBarAction(
       label: after && h.tags.isNotEmpty ? 'Add details' : 'Add note',
       onPressed: () => showLogSheet(context, h, day),
@@ -45,6 +45,8 @@ void markDay(BuildContext context, Habit h, int day, bool done) {
   ));
 }
 
+/// One habit on Today: serif name, a subline with priority and streak, and the
+/// check button. Tap opens the habit; long-press the check for missed or notes.
 class HabitCard extends StatelessWidget {
   const HabitCard({super.key, required this.habit, required this.done});
   final Habit habit;
@@ -57,224 +59,76 @@ class HabitCard extends StatelessWidget {
     final today = todayKey();
     final st = statsFor(h, done, today);
     final state = s.entry(h.id, today)?.done; // true done, false missed, null not logged
-    final color = Color(h.color);
-    final goalMet = st.weekDone >= h.target;
     final start = startDayOf(h, done);
+    final isDone = state == true;
 
-    final sub = StringBuffer('${st.weekDone}/${h.target} ${h.isQuit ? 'clean' : ''} this week'.replaceAll('  ', ' '));
-    if (st.streak > 0) sub.write('  ·  🔥 ${st.streak}${st.unitShort}');
+    final parts = <InlineSpan>[TextSpan(text: h.isQuit ? 'Quit · ${h.priority.label}' : h.priority.label)];
+    String? note;
+    var warn = false;
+    if (st.weekly) {
+      note = '${st.weekDone}/${h.target} this week';
+      if (st.streak > 0) note += ' · ${st.streak} wk streak';
+    } else if (st.streak > 0) {
+      note = h.isQuit ? '${st.streak} ${st.streak == 1 ? 'day' : 'days'} clean' : '${st.streak} day streak';
+    } else if (today - 1 >= start && !done.contains(today - 1)) {
+      note = h.isQuit ? 'Slipped yesterday' : 'Missed yesterday';
+      warn = true;
+    }
+    if (note != null) {
+      parts.add(const TextSpan(text: ' · '));
+      parts.add(TextSpan(
+          text: note, style: warn ? ui(12.5, weight: FontWeight.w600, color: AppColors.clay) : null));
+    }
 
-    return Panel(
-      padding: const EdgeInsets.fromLTRB(16, 16, 14, 14),
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => HabitDetailScreen(habitId: h.id)),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.13),
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: Text(h.emoji, style: const TextStyle(fontSize: 22)),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(h.name,
-                              maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(16, weight: FontWeight.w600)),
+    void open() => Navigator.push(context, MaterialPageRoute(builder: (_) => HabitDetailScreen(habitId: h.id)));
+
+    return Container(
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), boxShadow: warmShadow),
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: open,
+          onLongPress: () => showLogSheet(context, h, today),
+          splashColor: AppColors.clay.withValues(alpha: 0.06),
+          highlightColor: AppColors.clay.withValues(alpha: 0.03),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 11, 10, 11),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        h.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: heading(18).copyWith(
+                          decoration: isDone ? TextDecoration.lineThrough : null,
+                          decorationColor: AppColors.text.withValues(alpha: 0.35),
+                          decorationThickness: 1.5,
                         ),
-                        if (goalMet) ...[
-                          const SizedBox(width: 6),
-                          Icon(Icons.verified_rounded, size: 15, color: color),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(sub.toString(), style: ui(12.5, color: AppColors.muted)),
-                  ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text.rich(TextSpan(children: parts), style: ui(12.5, weight: FontWeight.w400, color: AppColors.muted)),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              MarkButton(
-                done: false,
-                selected: state == false,
-                dimmed: state == true,
-                color: AppColors.danger,
-                tooltip: h.missLabel,
-                onTap: () => markDay(context, h, today, false),
-                onLongPress: () => showLogSheet(context, h, today),
-              ),
-              const SizedBox(width: 8),
-              MarkButton(
-                done: true,
-                quit: h.isQuit,
-                selected: state == true,
-                dimmed: state == false,
-                color: color,
-                tooltip: h.doneLabel,
-                onTap: () => markDay(context, h, today, true),
-                onLongPress: () => showLogSheet(context, h, today),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          WeekStrip(habit: h, start: start),
-          const SizedBox(height: 12),
-          const Divider(height: 1, thickness: 1, color: AppColors.border),
-          const SizedBox(height: 12),
-          Heatmap(
-            weeks: 26,
-            cell: 11,
-            gap: 3,
-            color: color,
-            valueFor: (d) => d < start ? -1 : (done.contains(d) ? 1 : 0),
-            missedFor: (d) => s.entry(h.id, d)?.done == false,
-            onTap: (d) => showLogSheet(context, h, d),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Round ✓ or ✕ button. Lit when [selected], faded when the other answer is set.
-class MarkButton extends StatelessWidget {
-  const MarkButton({
-    super.key,
-    required this.done,
-    required this.selected,
-    required this.dimmed,
-    required this.color,
-    required this.tooltip,
-    required this.onTap,
-    this.onLongPress,
-    this.quit = false,
-    this.size = 42,
-  });
-  final bool done, selected, dimmed, quit;
-  final Color color;
-  final String tooltip;
-  final VoidCallback onTap;
-  final VoidCallback? onLongPress;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final icon = done ? (quit ? Icons.shield_rounded : Icons.check_rounded) : Icons.close_rounded;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: tooltip,
-      child: GestureDetector(
-        onTap: onTap,
-        onLongPress: onLongPress,
-        child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 180),
-          opacity: dimmed ? 0.35 : 1,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutBack,
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: selected ? color : Colors.transparent,
-              border: Border.all(color: selected ? color : color.withValues(alpha: 0.4), width: 2),
-            ),
-            child: Icon(
-              icon,
-              size: size * 0.5,
-              color: selected ? AppColors.ink : color.withValues(alpha: 0.75),
+                const SizedBox(width: 8),
+                CheckButton(
+                  done: isDone,
+                  missed: state == false,
+                  quit: h.isQuit,
+                  label: '${isDone ? h.doneLabel : 'Mark ${h.doneLabel.toLowerCase()}'}: ${h.name}',
+                  onTap: () => markDay(context, h, today, true),
+                  onLongPress: () => showDayPicker(context, h, today),
+                ),
+              ],
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// The last 7 days, oldest on the left. Tap a day to tick or cross it.
-class WeekStrip extends StatelessWidget {
-  const WeekStrip({super.key, required this.habit, required this.start});
-  final Habit habit;
-  final int start;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = StoreScope.of(context);
-    final today = todayKey();
-    final color = Color(habit.color);
-    return Row(
-      children: [
-        for (var d = today - 6; d <= today; d++)
-          Expanded(
-            child: _DayDot(
-              day: d,
-              isToday: d == today,
-              state: s.entry(habit.id, d)?.done,
-              color: color,
-              onTap: () => showDayPicker(context, habit, d),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _DayDot extends StatelessWidget {
-  const _DayDot({required this.day, required this.isToday, required this.state, required this.color, required this.onTap});
-  final int day;
-  final bool isToday;
-  final bool? state;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final date = dayDate(day);
-    final c = state == false ? AppColors.danger : color;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Column(
-        children: [
-          Text(isToday ? 'Today' : weekdayShort[date.weekday - 1].substring(0, 2),
-              style: ui(10, weight: isToday ? FontWeight.w700 : FontWeight.w500,
-                  color: isToday ? AppColors.text : AppColors.faint)),
-          const SizedBox(height: 5),
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            width: 30,
-            height: 30,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: state == null ? Colors.transparent : c.withValues(alpha: state! ? 1 : 0.16),
-              border: Border.all(
-                color: state == null
-                    ? (isToday ? AppColors.text.withValues(alpha: 0.5) : AppColors.border)
-                    : c.withValues(alpha: state! ? 1 : 0.7),
-                width: 1.4,
-              ),
-            ),
-            child: state == null
-                ? Text('${date.day}', style: ui(11.5, weight: FontWeight.w600, color: AppColors.muted))
-                : Icon(state! ? Icons.check_rounded : Icons.close_rounded,
-                    size: 16, color: state! ? AppColors.ink : AppColors.danger),
-          ),
-        ],
       ),
     );
   }
@@ -285,13 +139,10 @@ Future<void> showDayPicker(BuildContext context, Habit h, int day) {
   return showModalBottomSheet<void>(
     context: context,
     useSafeArea: true,
-    backgroundColor: AppColors.cardHi,
     showDragHandle: true,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     builder: (sheet) {
       final s = StoreScope.of(sheet);
       final state = s.entry(h.id, day)?.done;
-      final color = Color(h.color);
       void pick(bool done) {
         Navigator.pop(sheet);
         markDay(context, h, day, done);
@@ -303,7 +154,7 @@ Future<void> showDayPicker(BuildContext context, Habit h, int day) {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('${h.emoji}  ${h.name}', style: heading(19)),
+            Text(h.name, style: heading(22)),
             const SizedBox(height: 3),
             Text('${fmtDay(day)}${day == todayKey() ? ' · Today' : ''}', style: ui(13, color: AppColors.muted)),
             const SizedBox(height: 18),
@@ -314,7 +165,7 @@ Future<void> showDayPicker(BuildContext context, Habit h, int day) {
                     label: h.missLabel,
                     icon: Icons.close_rounded,
                     selected: state == false,
-                    color: AppColors.danger,
+                    color: AppColors.clay,
                     onTap: () => pick(false),
                   ),
                 ),
@@ -324,7 +175,7 @@ Future<void> showDayPicker(BuildContext context, Habit h, int day) {
                     label: h.doneLabel,
                     icon: h.isQuit ? Icons.shield_rounded : Icons.check_rounded,
                     selected: state == true,
-                    color: color,
+                    color: AppColors.olive,
                     onTap: () => pick(true),
                   ),
                 ),
@@ -332,8 +183,8 @@ Future<void> showDayPicker(BuildContext context, Habit h, int day) {
             ),
             if (state != null) ...[
               const SizedBox(height: 6),
-              Text('Tap the lit one again to clear this day.',
-                  textAlign: TextAlign.center, style: ui(11.5, color: AppColors.faint)),
+              Text('Tap the filled one again to clear this day.',
+                  textAlign: TextAlign.center, style: ui(12, color: AppColors.muted)),
             ],
             const SizedBox(height: 8),
             TextButton.icon(
@@ -341,8 +192,8 @@ Future<void> showDayPicker(BuildContext context, Habit h, int day) {
                 Navigator.pop(sheet);
                 showLogSheet(context, h, day);
               },
-              icon: Icon(Icons.edit_note_rounded, color: color),
-              label: Text('Notes, tags or another date', style: ui(14, weight: FontWeight.w600, color: color)),
+              icon: const Icon(Icons.edit_note_rounded, color: AppColors.clay),
+              label: Text('Notes, tags or another date', style: ui(14, weight: FontWeight.w600, color: AppColors.clay)),
             ),
           ],
         ),
@@ -366,16 +217,16 @@ class _BigChoice extends StatelessWidget {
       child: Container(
         height: 64,
         decoration: BoxDecoration(
-          color: selected ? color.withValues(alpha: 0.18) : AppColors.card,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: selected ? color : color.withValues(alpha: 0.35), width: 1.5),
+          color: selected ? color : AppColors.bg,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: selected ? color : AppColors.line, width: 1.5),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 24, color: color),
+            Icon(icon, size: 22, color: selected ? AppColors.onAccent : color),
             const SizedBox(width: 8),
-            Text(label, style: ui(16, weight: FontWeight.w700, color: selected ? AppColors.text : AppColors.muted)),
+            Text(label, style: ui(15, weight: FontWeight.w600, color: selected ? AppColors.onAccent : AppColors.text)),
           ],
         ),
       ),
