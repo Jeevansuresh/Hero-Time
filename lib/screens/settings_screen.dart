@@ -341,7 +341,7 @@ class _ApiKeyTileState extends State<_ApiKeyTile> {
   @override
   Widget build(BuildContext context) => _Tile(
         title: 'Claude API key',
-        subtitle: _key == null ? 'Claude writes your Insights and all three reminders' : 'Stored encrypted on this phone · Claude Haiku',
+        subtitle: _key == null ? 'Claude writes your Analysis, Actions and all three reminders' : 'Stored encrypted on this phone · Claude Sonnet 5.5',
         trailing: _testing
             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.green))
             : Text(_key == null ? 'Add' : 'Connected',

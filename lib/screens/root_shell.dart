@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../awareness.dart';
 import '../coach.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -32,7 +31,7 @@ class _RootShellState extends State<RootShell> {
   @override
   Widget build(BuildContext context) {
     final s = StoreScope.of(context);
-    final alert = Coach.brief.value?.analysis.any((f) => f.bad) ?? (s.habits.isNotEmpty && Awareness(s).fix.any((r) => r.severity >= 3));
+    final alert = s.habits.isNotEmpty && (Coach.brief.value?.analysis.any((f) => f.bad) ?? false);
     return PopScope(
       canPop: _tab == 0,
       onPopInvokedWithResult: (didPop, _) {

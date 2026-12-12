@@ -17,7 +17,7 @@ import 'store.dart';
 /// three daily reminders for the next 7 days. Rewritten whenever the log changes.
 /// Your API key is stored encrypted on this phone and only sent to Anthropic.
 class Coach {
-  static const model = 'claude-haiku-5-5';
+  static const model = 'claude-sonnet-5-5';
   static const days = 7;
   static const _keyName = 'claude_api_key';
   static const _storage = FlutterSecureStorage();
