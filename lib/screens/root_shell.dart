@@ -2,14 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../awareness.dart';
+import '../coach.dart';
 import '../store.dart';
 import '../theme.dart';
-import 'analytics_screen.dart';
+import 'actions_screen.dart';
+import 'analysis_screen.dart';
 import 'home_screen.dart';
-import 'insights_screen.dart';
 import 'settings_screen.dart';
 
-/// Today · Insights · Stats · Settings, with a bottom bar on the paper.
+/// Today · Analysis · Actions · Settings, with a bottom bar on the paper.
 class RootShell extends StatefulWidget {
   const RootShell({super.key});
 
@@ -31,7 +32,7 @@ class _RootShellState extends State<RootShell> {
   @override
   Widget build(BuildContext context) {
     final s = StoreScope.of(context);
-    final alert = s.habits.isNotEmpty && Awareness(s).fix.any((r) => r.severity >= 3);
+    final alert = Coach.brief.value?.analysis.any((f) => f.bad) ?? (s.habits.isNotEmpty && Awareness(s).fix.any((r) => r.severity >= 3));
     return PopScope(
       canPop: _tab == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -41,7 +42,7 @@ class _RootShellState extends State<RootShell> {
         children: [
           IndexedStack(
             index: _tab,
-            children: const [HomeScreen(), InsightsScreen(), AnalyticsScreen(), SettingsScreen(inTab: true)],
+            children: const [HomeScreen(), AnalysisScreen(), ActionsScreen(), SettingsScreen(inTab: true)],
           ),
           Positioned(left: 0, right: 0, bottom: 0, child: _TabBar(index: _tab, alert: alert, onTap: _go)),
         ],
@@ -58,8 +59,8 @@ class _TabBar extends StatelessWidget {
 
   static const _items = [
     (Icons.home_outlined, Icons.home_rounded, 'Today'),
-    (Icons.lightbulb_outline_rounded, Icons.lightbulb_rounded, 'Insights'),
-    (Icons.bar_chart_rounded, Icons.bar_chart_rounded, 'Stats'),
+    (Icons.insights_outlined, Icons.insights_rounded, 'Analysis'),
+    (Icons.checklist_rounded, Icons.checklist_rounded, 'Actions'),
     (Icons.settings_outlined, Icons.settings_rounded, 'Settings'),
   ];
 

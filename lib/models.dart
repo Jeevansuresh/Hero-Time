@@ -192,6 +192,16 @@ class Settings {
   String petName = '';
   bool sound = true;
 
+  /// Body goal: lose (default) or gain weight at [goalRate] kg a week.
+  bool goalLose = true;
+  double goalRate = 0.5;
+  double? goalTargetKg;
+  double? heightCm;
+
+  /// Daily step goal, and whether step sync from Health Connect is turned on.
+  int stepGoal = 10000;
+  bool stepsLinked = false;
+
   /// What to call you in copy: your name, or a neutral fallback.
   String get displayName => petName.trim().isEmpty ? 'there' : petName.trim();
 
@@ -202,6 +212,12 @@ class Settings {
         'unlockAll': unlockAll,
         'petName': petName,
         'sound': sound,
+        'goalLose': goalLose,
+        'goalRate': goalRate,
+        if (goalTargetKg != null) 'goalTargetKg': goalTargetKg,
+        if (heightCm != null) 'heightCm': heightCm,
+        'stepGoal': stepGoal,
+        'stepsLinked': stepsLinked,
       };
 
   /// Older versions stored a companion name that defaulted to "Ben" (or "Ember");
@@ -216,7 +232,13 @@ class Settings {
       ..skipIfLogged = (j['skipIfLogged'] ?? true) as bool
       ..unlockAll = (j['unlockAll'] ?? false) as bool
       ..petName = (name == 'Ben' || name == 'Ember') ? '' : name
-      ..sound = (j['sound'] ?? true) as bool;
+      ..sound = (j['sound'] ?? true) as bool
+      ..goalLose = (j['goalLose'] ?? true) as bool
+      ..goalRate = ((j['goalRate'] as num?)?.toDouble() ?? 0.5).clamp(0.1, 1.5).toDouble()
+      ..goalTargetKg = (j['goalTargetKg'] as num?)?.toDouble()
+      ..heightCm = (j['heightCm'] as num?)?.toDouble()
+      ..stepGoal = ((j['stepGoal'] as num?)?.toInt() ?? 10000).clamp(1000, 50000).toInt()
+      ..stepsLinked = (j['stepsLinked'] ?? false) as bool;
   }
 }
 

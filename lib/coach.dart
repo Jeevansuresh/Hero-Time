@@ -7,11 +7,13 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'awareness.dart';
+import 'body.dart';
+import 'gym.dart';
 import 'models.dart';
 import 'notifications.dart';
 import 'store.dart';
 
-/// The AI scheduler: Claude reads the log and writes the Insights cards plus the
+/// The AI scheduler: Claude reads the log and writes the Analysis and Actions tabs plus the
 /// three daily reminders for the next 7 days. Rewritten whenever the log changes.
 /// Your API key is stored encrypted on this phone and only sent to Anthropic.
 class Coach {
@@ -19,7 +21,7 @@ class Coach {
   static const days = 7;
   static const _keyName = 'claude_api_key';
   static const _storage = FlutterSecureStorage();
-  static const _cacheKey = 'ai_brief_v1';
+  static const _cacheKey = 'ai_brief_v2';
 
   static String? _key;
   static bool _loaded = false;
@@ -105,74 +107,71 @@ class Coach {
 
   // ---------------- prompt ----------------
 
-  static const _system = '''You are the coach inside Hero Time, a habit tracker. From the user's log you write two things: the Insights screen, and the three phone reminders for each of the next 7 days.
+  static const _system = '''You are the coach inside Hero Time, a habit and body tracker. From the user's log you write three things: the Analysis tab, the Actions tab, and the three phone reminders for each of the next 7 days.
 
 Voice: straight talk. Talk like a close friend who calls them out: short, punchy sentences, plain words, a little humour is fine. If a name is given, use it now and then; otherwise don't address them by name. Never insulting, never preachy.
 
 Rules:
-- The facts you are given are everything the app knows: which habits were done (true), missed (false) or not logged (null) each day, notes on days, tags, each habit's priority and the user's own "why". Use only facts that appear there. Never invent mood, weight, hours of sleep or anything else that isn't tracked.
+- The facts you are given are everything the app knows: habits done (true), missed (false) or not logged (null) each day, notes, tags (for the gym these are the muscles trained), each habit's priority and the user's own "why", plus body data when present: logged weights, the weight goal (lose or gain, kg per week, optional target), daily step totals with approximate walking calories, and gym session and muscle counts. Use only facts that appear there. Never invent mood, hours of sleep, food eaten or anything else that isn't tracked.
 - "quit" habits count clean days: true means they stayed clean, false means they gave in.
 - Priority decides how hard you push: Non-negotiable slips get the hardest line, Lighter ones a light touch.
+- Connect the dots between steps, gym sessions and the weight trend whenever the data allows (e.g. weeks with more gym days or more steps vs what the scale did). Calorie numbers are estimates; say "about".
 - Quote the user's "why" or today's note when it helps; quote it exactly.
-- Health statements stay general and accurate (for example: strength fades after a few weeks without training). No medical advice.
-- Each card is about one habit only.
+- Health statements stay general and accurate (for example: strength fades after a few weeks without training; skipping legs for weeks leaves strength imbalances). No medical advice, no diagnosis.
 
-Insights:
+Analysis tab:
 - verdict: the one-line read on today and one supporting line.
-- One card per habit, using its id. "headline" is the hard fact with numbers; "body" is what it costs them (if slipping) or what it is building (if going well); "act" is one specific thing to do today (empty string if the habit is going well).
+- analysis: one item per habit that matters plus one each for "weight", "steps" and "gym" when that data exists. "area" is the habit id or weight/steps/gym. "status" is bad, watch or good. "title" is the hard fact with numbers. "lacking": what is lacking or going wrong (for good items: what is working). "side_effects": the realistic side effects if this continues. "affects_you": how it hits this user specifically, tied to their goal and their why. "why_today": why not slipping today matters (for good items: what today's win protects). Put the worst first.
+- gym: headline and body on session frequency and muscle balance: which muscles are over-trained or neglected and for how long.
+
+Actions tab:
+- actions: 4 to 8 concrete, specific actions drawn from what you observed, each with "when" (Now, Today, Tonight or This week), "area" (as above), a short "title" (an instruction) and "detail" (the why, with the number that justifies it). Include step targets, which muscles to train next, weigh-in reminders and calorie or pace adjustments when relevant.
 
 Reminders: for each day, day 0 = today, write
-- morning (sent early): the one thing to fix or protect that day, and a concrete move. It must also cover every habit in the log in a few words (for example "Yesterday: gym ✕, sleep ✓, sugar ✓"), so no activity is left out.
+- morning (sent early): the one thing to fix or protect that day, and a concrete move. It must also cover every habit in a few words (for example "Yesterday: gym ✕, sleep ✓, sugar ✓") and yesterday's steps when known.
 - midday: hold the line on a temptation or the habit most at risk that afternoon, and give credit to any habit going strong.
 - night: log honestly (✓ or ✕), name every habit still open, and set up tomorrow.
-Praise matters as much as pressure: when a habit is going well, say so plainly and say what it is building. When everything is on track, the reminders celebrate it.
-Days 1-6 are written now but sent later, so phrase them so they still hold whatever happens before then (e.g. "if the gym is ✕ again today, that's N days"). Vary the wording day to day; never repeat a line.
+Praise matters as much as pressure. Days 1-6 are written now but sent later, so phrase them so they still hold whatever happens before then. Vary the wording day to day; never repeat a line.
 Titles at most 40 characters; bodies at most 280 characters. Notifications are read on a lock screen.''';
 
   static Map<String, dynamic> _schemaText(String what) => {'type': 'string', 'description': what};
-  static final Map<String, dynamic> _note = {
-    'type': 'object',
-    'additionalProperties': false,
-    'required': ['title', 'body'],
-    'properties': {'title': _schemaText('Notification title.'), 'body': _schemaText('Notification text.')},
-  };
-  static final Map<String, dynamic> _schema = {
-    'type': 'object',
-    'additionalProperties': false,
-    'required': ['verdict', 'cards', 'days'],
-    'properties': {
-      'verdict': {
+  static Map<String, dynamic> _obj(Map<String, Map<String, dynamic>> props) => {
         'type': 'object',
         'additionalProperties': false,
-        'required': ['title', 'body'],
-        'properties': {'title': _schemaText('One line on today.'), 'body': _schemaText('One supporting line.')},
-      },
-      'cards': {
-        'type': 'array',
-        'items': {
-          'type': 'object',
-          'additionalProperties': false,
-          'required': ['id', 'headline', 'body', 'act'],
-          'properties': {
-            'id': _schemaText('The habit id.'),
-            'headline': _schemaText('The hard fact, with numbers.'),
-            'body': _schemaText('What it costs, or what it is building.'),
-            'act': _schemaText('One thing to do today, or empty if on track.'),
-          },
-        },
-      },
-      'days': {
-        'type': 'array',
-        'description': 'Exactly 7 entries, day 0 = today.',
-        'items': {
-          'type': 'object',
-          'additionalProperties': false,
-          'required': ['morning', 'midday', 'night'],
-          'properties': {'morning': _note, 'midday': _note, 'night': _note},
-        },
-      },
+        'required': props.keys.toList(),
+        'properties': props,
+      };
+  static final Map<String, dynamic> _note = _obj({'title': _schemaText('Notification title.'), 'body': _schemaText('Notification text.')});
+  static final Map<String, dynamic> _schema = _obj({
+    'verdict': _obj({'title': _schemaText('One line on today.'), 'body': _schemaText('One supporting line.')}),
+    'analysis': {
+      'type': 'array',
+      'items': _obj({
+        'area': _schemaText('Habit id, or weight, steps or gym.'),
+        'status': {'type': 'string', 'enum': ['bad', 'watch', 'good']},
+        'title': _schemaText('The hard fact, with numbers.'),
+        'lacking': _schemaText("What's lacking or going wrong (or what's working)."),
+        'side_effects': _schemaText('Possible side effects if it continues.'),
+        'affects_you': _schemaText('How it affects this user and their goal.'),
+        'why_today': _schemaText('Why not slipping today matters.'),
+      }),
     },
-  };
+    'gym': _obj({'headline': _schemaText('Gym read in one line.'), 'body': _schemaText('Frequency and muscle balance.')}),
+    'actions': {
+      'type': 'array',
+      'items': _obj({
+        'when': {'type': 'string', 'enum': ['Now', 'Today', 'Tonight', 'This week']},
+        'area': _schemaText('Habit id, or weight, steps or gym.'),
+        'title': _schemaText('Short instruction.'),
+        'detail': _schemaText('Why, with the number behind it.'),
+      }),
+    },
+    'days': {
+      'type': 'array',
+      'description': 'Exactly 7 entries, day 0 = today.',
+      'items': _obj({'morning': _note, 'midday': _note, 'night': _note}),
+    },
+  });
 
   /// Facts only: no wording from the app.
   static Map<String, dynamic> facts(AppStore s) {
@@ -190,6 +189,7 @@ Titles at most 40 characters; bodies at most 280 characters. Notifications are r
         for (final sl in s.settings.slots) '${sl.hour.toString().padLeft(2, '0')}:${sl.minute.toString().padLeft(2, '0')}${sl.on ? '' : ' (off)'}'
       ],
       'still_open_today': [for (final h in s.pendingToday) h.name],
+      ...bodyFacts(s, day),
       'habits': [
         for (final r in a.reads)
           {
@@ -217,6 +217,70 @@ Titles at most 40 characters; bodies at most 280 characters. Notifications are r
           },
       ],
     };
+  }
+
+  /// Weight, goal, steps and gym facts. Today's steps are left out on purpose:
+  /// they change all day and would trigger a rewrite on every sync.
+  static Map<String, dynamic> bodyFacts(AppStore s, String Function(int) day) {
+    final today = todayKey();
+    final st = s.settings;
+    final r = WeightReport(s.weights, lose: st.goalLose, rate: st.goalRate, targetKg: st.goalTargetKg, today: today);
+    final kg = s.weightAt() ?? defaultWeightKg;
+    final stepDays = [for (var d = today - 14; d < today; d++) if (s.steps.containsKey(d)) d];
+    final gAll = GymStats(s);
+    final g30 = GymStats(s, from: today - 29);
+    final out = <String, dynamic>{
+      'goal': {
+        'direction': st.goalLose ? 'lose weight' : 'gain weight',
+        'kg_per_week': st.goalRate,
+        if (st.goalTargetKg != null) 'target_kg': st.goalTargetKg,
+      },
+      if (st.heightCm != null) 'height_cm': st.heightCm,
+    };
+    if (r.hasData) {
+      out['weight'] = {
+        'log': {
+          for (final d in (s.weights.keys.where((d) => d >= today - 60).toList()..sort())) day(d): s.weights[d],
+        },
+        'latest_kg': r.latest,
+        if (r.change7 != null) 'change_7_days_kg': double.parse(r.change7!.toStringAsFixed(2)),
+        if (r.change30 != null) 'change_30_days_kg': double.parse(r.change30!.toStringAsFixed(2)),
+        if (r.perWeek != null) 'trend_kg_per_week': double.parse(r.perWeek!.toStringAsFixed(2)),
+        'pace_vs_goal': r.paceText,
+        if (r.trendEta != null) 'target_at_current_trend': day(r.trendEta!),
+      };
+    }
+    if (stepDays.isNotEmpty) {
+      out['steps'] = {
+        'daily_goal': st.stepGoal,
+        'by_day': {
+          for (final d in stepDays)
+            day(d): {'steps': s.steps[d], 'approx_kcal': stepKcal(s.steps[d]!, kg, heightCm: st.heightCm)},
+        },
+      };
+    }
+    if (gAll.lastSession != null || gAll.muscles.isNotEmpty) {
+      out['gym'] = {
+        'sessions_all_time': gAll.sessions,
+        'sessions_last_30_days': g30.sessions,
+        if (gAll.lastSession != null) 'last_session': day(gAll.lastSession!),
+        'muscle_sessions_all_time': gAll.muscles,
+        'muscle_sessions_last_30_days': g30.muscles,
+        'muscle_last_hit': {for (final e in gAll.lastHit.entries) e.key: day(e.value)},
+      };
+    }
+    final patterns = bodyPatterns(
+      steps: s.steps,
+      weights: s.weights,
+      gymDays: s.gymDays,
+      lose: st.goalLose,
+      rate: st.goalRate,
+      stepGoal: st.stepGoal,
+      heightCm: st.heightCm,
+      today: today,
+    );
+    if (patterns.isNotEmpty) out['computed_patterns'] = patterns;
+    return out;
   }
 
   // ---------------- scheduling the rewrite ----------------
@@ -272,7 +336,7 @@ Titles at most 40 characters; bodies at most 280 characters. Notifications are r
     try {
       r = await _post(key, {
         'model': model,
-        'max_tokens': 16000,
+        'max_tokens': 24000,
         'system': _system,
         'output_config': {
           'effort': 'medium',
@@ -297,19 +361,67 @@ Titles at most 40 characters; bodies at most 280 characters. Notifications are r
 
 typedef Note = ({String title, String body});
 
-class CoachCard {
-  CoachCard(this.headline, this.body, this.act);
-  final String headline, body, act;
+class Finding {
+  Finding({
+    required this.area,
+    required this.status,
+    required this.title,
+    required this.lacking,
+    required this.sideEffects,
+    required this.affectsYou,
+    required this.whyToday,
+  });
+  final String area, status, title, lacking, sideEffects, affectsYou, whyToday;
+
+  bool get bad => status == 'bad';
+  bool get good => status == 'good';
+
+  factory Finding.fromJson(Map j) => Finding(
+        area: '${j['area'] ?? ''}',
+        status: '${j['status'] ?? 'watch'}',
+        title: '${j['title'] ?? ''}',
+        lacking: '${j['lacking'] ?? ''}',
+        sideEffects: '${j['side_effects'] ?? ''}',
+        affectsYou: '${j['affects_you'] ?? ''}',
+        whyToday: '${j['why_today'] ?? ''}',
+      );
+  Map<String, dynamic> toJson() => {
+        'area': area,
+        'status': status,
+        'title': title,
+        'lacking': lacking,
+        'side_effects': sideEffects,
+        'affects_you': affectsYou,
+        'why_today': whyToday,
+      };
+}
+
+class CoachAction {
+  CoachAction({required this.when, required this.area, required this.title, required this.detail});
+  final String when, area, title, detail;
+  factory CoachAction.fromJson(Map j) =>
+      CoachAction(when: '${j['when'] ?? 'Today'}', area: '${j['area'] ?? ''}', title: '${j['title'] ?? ''}', detail: '${j['detail'] ?? ''}');
+  Map<String, dynamic> toJson() => {'when': when, 'area': area, 'title': title, 'detail': detail};
 }
 
 class Brief {
-  Brief({required this.day, required this.sig, required this.verdict, required this.cards, required this.days});
+  Brief({
+    required this.day,
+    required this.sig,
+    required this.verdict,
+    required this.analysis,
+    required this.gym,
+    required this.actions,
+    required this.days,
+  });
 
   /// The day (todayKey) this brief was written for; days[0] is that day.
   final int day;
   final String sig;
   final Note verdict;
-  final Map<String, CoachCard> cards;
+  final List<Finding> analysis;
+  final Note gym;
+  final List<CoachAction> actions;
   final List<List<Note>> days;
 
   /// The three reminders for [d], or null if this brief doesn't cover it.
@@ -322,17 +434,17 @@ class Brief {
 
   static Note _n(Object? j) {
     final m = (j as Map?) ?? const {};
-    return (title: '${m['title'] ?? ''}', body: '${m['body'] ?? ''}');
+    final t = m['title'] ?? m['headline'] ?? '';
+    return (title: '$t', body: '${m['body'] ?? ''}');
   }
 
   factory Brief.fromJson(Map<String, dynamic> j, {int? day, String? sig}) => Brief(
         day: day ?? (j['day'] as num).toInt(),
         sig: sig ?? (j['sig'] ?? '') as String,
         verdict: _n(j['verdict']),
-        cards: {
-          for (final c in (j['cards'] as List? ?? const []).cast<Map>())
-            '${c['id']}': CoachCard('${c['headline'] ?? ''}', '${c['body'] ?? ''}', '${c['act'] ?? ''}'),
-        },
+        analysis: [for (final c in (j['analysis'] as List? ?? const []).cast<Map>()) Finding.fromJson(c)],
+        gym: _n(j['gym']),
+        actions: [for (final c in (j['actions'] as List? ?? const []).cast<Map>()) CoachAction.fromJson(c)],
         days: [
           for (final d in (j['days'] as List? ?? const []).cast<Map>()) [_n(d['morning']), _n(d['midday']), _n(d['night'])],
         ],
@@ -342,9 +454,9 @@ class Brief {
         'day': day,
         'sig': sig,
         'verdict': {'title': verdict.title, 'body': verdict.body},
-        'cards': [
-          for (final e in cards.entries) {'id': e.key, 'headline': e.value.headline, 'body': e.value.body, 'act': e.value.act}
-        ],
+        'analysis': [for (final f in analysis) f.toJson()],
+        'gym': {'title': gym.title, 'body': gym.body},
+        'actions': [for (final a in actions) a.toJson()],
         'days': [
           for (final d in days)
             {

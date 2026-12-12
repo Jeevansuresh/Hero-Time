@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../body.dart';
 import '../models.dart';
 import '../stats.dart';
 import '../store.dart';
@@ -7,6 +8,8 @@ import '../theme.dart';
 import '../widgets/habit_card.dart';
 import '../widgets/clay.dart';
 import 'habit_editor_screen.dart';
+import 'steps_screen.dart';
+import 'weight_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -137,6 +140,8 @@ class HomeScreen extends StatelessWidget {
                 ],
               ),
             ),
+            const SizedBox(height: 10),
+            const _BodyRow(),
             const SizedBox(height: 16),
             if (s.habits.isEmpty)
               Panel(
@@ -164,6 +169,78 @@ class HomeScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Steps and weight side by side; each opens its own screen.
+class _BodyRow extends StatelessWidget {
+  const _BodyRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = StoreScope.of(context);
+    final st = s.settings;
+    final today = todayKey();
+    final steps = s.steps[today];
+    final kg = s.weightAt();
+    final r = WeightReport(s.weights, lose: st.goalLose, rate: st.goalRate, targetKg: st.goalTargetKg, today: today);
+    void open(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
+    return IntrinsicHeight(
+      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(
+          child: Panel(
+            padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+            onTap: () => open(const StepsScreen()),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Text('Steps', style: ui(12.5, weight: FontWeight.w600)),
+                const Spacer(),
+                const Icon(Icons.directions_walk_rounded, size: 18, color: AppColors.clay),
+              ]),
+              const SizedBox(height: 6),
+              Text(!st.stepsLinked ? 'Connect' : fmtSteps(steps ?? 0), style: heading(22, weight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text(
+                !st.stepsLinked
+                    ? 'Sync from your phone'
+                    : '≈ ${fmtSteps(stepKcal(steps ?? 0, kg ?? defaultWeightKg, heightCm: st.heightCm))} kcal · ${((steps ?? 0) / st.stepGoal * 100).round()}%',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: ui(11.5, color: AppColors.muted),
+              ),
+            ]),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Panel(
+            padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+            onTap: () => open(const WeightScreen()),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Text('Weight', style: ui(12.5, weight: FontWeight.w600)),
+                const Spacer(),
+                GestureDetector(
+                  onTap: () => showWeightSheet(context),
+                  child: const Icon(Icons.add_circle_outline_rounded, size: 19, color: AppColors.clay, semanticLabel: 'Log weight'),
+                ),
+              ]),
+              const SizedBox(height: 6),
+              Text(kg == null ? 'Log it' : '${fmtKg(kg)} kg', style: heading(22, weight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text(
+                r.perWeek == null
+                    ? '${st.goalLose ? 'Lose' : 'Gain'} ${fmtKg(st.goalRate)} kg/wk goal'
+                    : '${fmtKg(r.perWeek!, sign: true)} kg/wk · ${r.paceText.toLowerCase()}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: ui(11.5, color: AppColors.muted),
+              ),
+            ]),
+          ),
+        ),
+      ]),
     );
   }
 }

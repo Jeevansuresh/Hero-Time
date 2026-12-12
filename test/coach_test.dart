@@ -11,8 +11,20 @@ void main() {
 
   Map<String, dynamic> reply() => {
         'verdict': {'title': 'Gym is the problem.', 'body': 'Sugar is holding.'},
-        'cards': [
-          {'id': 'gym', 'headline': '5 days, no gym.', 'body': 'Strength fades.', 'act': 'Go at 7.'}
+        'analysis': [
+          {
+            'area': 'gym',
+            'status': 'bad',
+            'title': '5 days, no gym.',
+            'lacking': 'Sessions.',
+            'side_effects': 'Strength fades.',
+            'affects_you': 'Fat loss slows.',
+            'why_today': 'Day 6 is a habit.'
+          }
+        ],
+        'gym': {'headline': 'Legs ignored.', 'body': 'No legs in 3 weeks.'},
+        'actions': [
+          {'when': 'Today', 'area': 'gym', 'title': 'Go at 7.', 'detail': 'Legs.'}
         ],
         'days': [
           for (var i = 0; i < 7; i++)
@@ -32,7 +44,9 @@ void main() {
     expect(b.remindersFor(99), isNull);
     final back = Brief.fromJson(jsonDecode(jsonEncode(b.toJson())) as Map<String, dynamic>);
     expect(back.day, 100);
-    expect(back.cards['gym']!.act, 'Go at 7.');
+    expect(back.analysis.single.sideEffects, 'Strength fades.');
+    expect(back.actions.single.title, 'Go at 7.');
+    expect(back.gym.title, 'Legs ignored.');
     expect(back.remindersFor(103)![1].title, 'D3');
   });
 

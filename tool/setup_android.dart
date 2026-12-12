@@ -3,6 +3,8 @@
 // Patches the generated Android project for scheduled notifications:
 //  - enables core library desugaring (required by flutter_local_notifications)
 //  - adds notification / boot / internet permissions and the plugin's receivers
+//  - Health Connect (steps): minSdk 26, FlutterFragmentActivity, step permissions,
+//    the permissions-rationale intent filter and the permission-usage alias
 //  - sets the app label to "Hero Time"
 //  - signs release builds with the key in android/key.properties when that file exists,
 //    so every build is the same app to Android and updates keep your data
@@ -14,6 +16,7 @@ void main() {
   _patchGradle();
   _patchSigning();
   _patchManifest();
+  _patchHealthConnect();
   stdout.writeln('\nDone. Now run:  flutter pub get && flutter run');
 }
 
@@ -159,6 +162,93 @@ void _patchManifest() {
   s = s.replaceFirst(RegExp(r'android:label="[^"]*"'), 'android:label="Hero Time"');
   f.writeAsStringSync(s);
   stdout.writeln('✓ ${f.path}: permissions, receivers, label');
+}
+
+/// Health Connect needs Android 8 (API 26)+, a FragmentActivity for its permission
+/// screen, and a few manifest entries (see the `health` package README).
+void _patchHealthConnect() {
+  // minSdk 26
+  for (final f in [File('android/app/build.gradle.kts'), File('android/app/build.gradle')]) {
+    if (!f.existsSync()) continue;
+    var s = f.readAsStringSync();
+    s = s.replaceAll(RegExp(r'minSdk\s*=\s*flutter\.minSdkVersion'), 'minSdk = 26');
+    s = s.replaceAll(RegExp(r'minSdkVersion\s+flutter\.minSdkVersion'), 'minSdkVersion 26');
+    f.writeAsStringSync(s);
+    stdout.writeln('✓ ${f.path}: minSdk 26');
+  }
+
+  // MainActivity extends FlutterFragmentActivity
+  final kt = Directory('android/app/src/main/kotlin')
+      .listSync(recursive: true)
+      .whereType<File>()
+      .where((f) => f.path.endsWith('MainActivity.kt'))
+      .firstOrNull;
+  if (kt == null) _fail('Could not find MainActivity.kt.');
+  var k = kt.readAsStringSync();
+  k = k
+      .replaceAll('io.flutter.embedding.android.FlutterActivity', 'io.flutter.embedding.android.FlutterFragmentActivity')
+      .replaceAll(RegExp(r':\s*FlutterActivity\(\)'), ': FlutterFragmentActivity()');
+  kt.writeAsStringSync(k);
+  stdout.writeln('✓ ${kt.path}: FlutterFragmentActivity');
+
+  final f = File('android/app/src/main/AndroidManifest.xml');
+  var s = f.readAsStringSync();
+  const perms = [
+    'android.permission.health.READ_STEPS',
+    'android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND',
+    'android.permission.ACTIVITY_RECOGNITION',
+  ];
+  final missing = perms.where((p) => !s.contains('"$p"')).map((p) => '    <uses-permission android:name="$p"/>\n').join();
+  if (missing.isNotEmpty) {
+    final i = s.indexOf('<application');
+    s = s.substring(0, i) + missing + '\n    ' + s.substring(i);
+  }
+  if (!s.contains('com.google.android.apps.healthdata')) {
+    const q = '''
+    <queries>
+        <package android:name="com.google.android.apps.healthdata" />
+        <intent>
+            <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+        </intent>
+    </queries>
+''';
+    if (s.contains('<queries>')) {
+      s = s.replaceFirst('<queries>', q.trim().replaceFirst('</queries>', '').trimRight());
+    } else {
+      final i = s.indexOf('<application');
+      s = s.substring(0, i) + q.trimLeft() + '\n    ' + s.substring(i);
+    }
+  }
+  if (!s.contains('ACTION_SHOW_PERMISSIONS_RATIONALE" />\n            </intent-filter>')) {
+    // Intent filter on MainActivity: Health Connect opens it to explain why we ask.
+    final a = s.indexOf('android:name=".MainActivity"');
+    if (a < 0) _fail('Could not find .MainActivity in the manifest.');
+    final end = s.indexOf('</activity>', a);
+    s = s.substring(0, end) +
+        '''    <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        ''' +
+        s.substring(end);
+  }
+  if (!s.contains('ViewPermissionUsageActivity')) {
+    const alias = '''
+        <activity-alias
+            android:name="ViewPermissionUsageActivity"
+            android:exported="true"
+            android:targetActivity=".MainActivity"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
+''';
+    final i = s.lastIndexOf('</application>');
+    s = s.substring(0, i) + alias + '    ' + s.substring(i);
+  }
+  f.writeAsStringSync(s);
+  stdout.writeln('✓ ${f.path}: Health Connect permissions, queries, rationale and usage alias');
 }
 
 Never _fail(String msg) {

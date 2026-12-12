@@ -6,6 +6,7 @@ import 'notifications.dart';
 import 'sfx.dart';
 import 'screens/root_shell.dart';
 import 'stats.dart';
+import 'steps.dart';
 import 'store.dart';
 import 'theme.dart';
 
@@ -45,6 +46,11 @@ Future<void> main() async {
   Reminders.reschedule(store);
   Coach.refresh(store);
   if (store.settings.reminderOn) Reminders.requestPermission();
+  await StepSync.init();
+  if (store.settings.stepsLinked) {
+    StepSync.scheduleNightly();
+    StepSync.sync(store);
+  }
 }
 
 class HeroTimeApp extends StatefulWidget {
@@ -70,7 +76,11 @@ class _HeroTimeAppState extends State<HeroTimeApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Coming back after midnight should roll "today" over and re-plan reminders.
-    if (state == AppLifecycleState.resumed) StoreScope.read(context).refresh();
+    if (state == AppLifecycleState.resumed) {
+      final s = StoreScope.read(context);
+      s.refresh();
+      if (s.settings.stepsLinked) s.reloadSteps().then((_) => StepSync.sync(s));
+    }
   }
 
   @override
