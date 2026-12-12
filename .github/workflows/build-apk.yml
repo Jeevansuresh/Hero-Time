@@ -73,7 +73,8 @@ jobs:
           cat > ~/.gradle/init.d/central-mirror.gradle <<'GRADLE'
           def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
           beforeSettings { settings ->
-              settings.pluginManagement.repositories { maven { url mirror } }
+              // Adding any plugin repository drops the default portal, so add it back.
+              settings.pluginManagement.repositories { maven { url mirror }; gradlePluginPortal() }
               settings.dependencyResolutionManagement.repositories { maven { url mirror } }
           }
           // Builds that forbid project repositories (Flutter's own Gradle build) get
