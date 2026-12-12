@@ -64,8 +64,39 @@ jobs:
       - name: Test
         run: flutter test 2>&1 | tee test.log
 
+      # Maven Central sometimes answers 429 (Too Many Requests) to GitHub runners.
+      # Put Google's Maven Central mirror first for every Gradle build (Flutter's own
+      # included build too), and retry the build a couple of times.
+      - name: Gradle mirror for Maven Central
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/central-mirror.gradle <<'GRADLE'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          beforeSettings { settings ->
+              settings.pluginManagement.repositories { maven { url mirror } }
+              settings.dependencyResolutionManagement.repositories { maven { url mirror } }
+          }
+          // Builds that forbid project repositories (Flutter's own Gradle build) get
+          // the mirror through dependencyResolutionManagement above instead.
+          settingsEvaluated { settings ->
+              settings.gradle.ext.centralMirrorProjectRepos =
+                  settings.dependencyResolutionManagement.repositoriesMode.get() != RepositoriesMode.FAIL_ON_PROJECT_REPOS
+          }
+          allprojects { p ->
+              if (p.gradle.ext.has('centralMirrorProjectRepos') && p.gradle.ext.centralMirrorProjectRepos) {
+                  p.buildscript.repositories { maven { url mirror } }
+                  p.repositories { maven { url mirror } }
+              }
+          }
+          GRADLE
+
       - name: Build release APK
-        run: flutter build apk --release 2>&1 | tee build.log
+        run: |
+          for i in 1 2 3; do
+            if flutter build apk --release 2>&1 | tee build.log; then exit 0; fi
+            echo "Build attempt $i failed; retrying in 60s"; sleep 60
+          done
+          exit 1
 
       - name: Check the APK is signed with the Hero Time key
         run: |
