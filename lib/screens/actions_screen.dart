@@ -115,7 +115,7 @@ class _ActionsScreenState extends State<ActionsScreen> {
               const SizedBox(height: 10),
               GestureDetector(
                 onTap: () => RootShell.goTo(context, 3),
-                child: Text('Change times in Settings · Claude rewrites all of this every time you log',
+                child: Text('Change times in Settings · Claude rewrites all of this when you open the app',
                     style: ui(12, color: AppColors.faint, height: 1.4)),
               ),
             ],

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../coach.dart';
+import '../models.dart';
 import '../notifications.dart';
 import '../sfx.dart';
 import '../store.dart';
@@ -96,7 +97,7 @@ class SettingsScreen extends StatelessWidget {
             ),
           ]),
           const SectionLabel('AI coach'),
-          const _Group(children: [_ApiKeyTile()]),
+          const _Group(children: [_ApiKeyTile(), _UsageTile()]),
           const SectionLabel('Personal'),
           _Group(children: [
             _Tile(
@@ -264,7 +265,7 @@ class _Switch extends StatelessWidget {
   }
 }
 
-/// Claude API key: entered here, stored encrypted on this phone. Claude writes Insights and the reminders.
+/// Claude API key: entered here, stored encrypted on this phone. Claude writes Analysis, Actions and the reminders.
 class _ApiKeyTile extends StatefulWidget {
   const _ApiKeyTile();
 
@@ -334,7 +335,7 @@ class _ApiKeyTileState extends State<_ApiKeyTile> {
     await Coach.setKey(res);
     Sfx.play('goal');
     setState(() => _key = res.trim());
-    _toast('Connected. Claude is writing your Insights and reminders.');
+    _toast('Connected. Claude is writing your Analysis, Actions and reminders.');
     Coach.refresh(StoreScope.of(context), force: true);
   }
 
@@ -347,5 +348,32 @@ class _ApiKeyTileState extends State<_ApiKeyTile> {
             : Text(_key == null ? 'Add' : 'Connected',
                 style: ui(14, weight: FontWeight.w700, color: _key == null ? AppColors.muted : AppColors.green)),
         onTap: _testing ? null : _edit,
+      );
+}
+
+/// Rough Claude bill, from the token counts the API reports on every call.
+class _UsageTile extends StatelessWidget {
+  const _UsageTile();
+
+  static String _usd(double v) => v < 0.01 && v > 0 ? '<\$0.01' : '\$${v.toStringAsFixed(2)}';
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+        valueListenable: Coach.usage,
+        builder: (context, _, __) {
+          final t = todayKey();
+          final d = dayDate(t);
+          final today = Coach.spend(from: t);
+          final week = Coach.spend(from: t - 6);
+          final month = Coach.spend(from: dayKey(DateTime(d.year, d.month, 1)));
+          final all = Coach.spend();
+          return _Tile(
+            title: 'Claude bill (rough)',
+            subtitle: 'Today ${_usd(today.usd)} · 7 days ${_usd(week.usd)} · ${monthShort[d.month - 1]} ${_usd(month.usd)}\n'
+                '${all.calls} write-ups, ${(all.input / 1000).round()}k in / ${(all.output / 1000).round()}k out tokens since tracking began. '
+                'At Sonnet 5.5 list prices; your Anthropic console has the exact bill.',
+            trailing: Text(_usd(all.usd), style: ui(14, weight: FontWeight.w700)),
+          );
+        },
       );
 }

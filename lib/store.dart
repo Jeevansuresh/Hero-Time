@@ -299,7 +299,7 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
     if (writeAll) _write();
     Reminders.reschedule(this);
-    Coach.refresh(this);
+    // Claude rewrites only when the app is opened (see main.dart and refresh()).
   }
 }
 

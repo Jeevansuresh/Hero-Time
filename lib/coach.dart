@@ -33,6 +33,13 @@ class Coach {
   static final busy = ValueNotifier<bool>(false);
   static final error = ValueNotifier<String?>(null);
 
+  // Sonnet 5.5 list prices, US$ per million tokens.
+  static const _inPrice = 2.0, _outPrice = 10.0, _cacheReadPrice = 0.10, _cacheWritePrice = 2.5;
+  static const _usageKey = 'ai_usage_v1';
+
+  /// Spend per day: day key -> {calls, in, out, usd}. Updated after every call.
+  static final usage = ValueNotifier<Map<int, Map<String, num>>>({});
+
   static Timer? _debounce;
   static String? _inFlight;
 
@@ -76,6 +83,46 @@ class Coach {
       )
       .timeout(const Duration(seconds: 120));
 
+  /// Adds one call's token usage (from the API reply) to the running bill.
+  static Future<void> _record(http.Response r) async {
+    try {
+      final u = (jsonDecode(utf8.decode(r.bodyBytes)) as Map)['usage'] as Map?;
+      if (u == null) return;
+      num n(String k) => (u[k] as num?) ?? 0;
+      final usd = n('input_tokens') * _inPrice / 1e6 +
+          n('output_tokens') * _outPrice / 1e6 +
+          n('cache_read_input_tokens') * _cacheReadPrice / 1e6 +
+          n('cache_creation_input_tokens') * _cacheWritePrice / 1e6;
+      final m = Map<int, Map<String, num>>.from(usage.value);
+      final d = todayKey();
+      final cur = Map<String, num>.from(m[d] ?? const {'calls': 0, 'in': 0, 'out': 0, 'usd': 0});
+      cur['calls'] = cur['calls']! + 1;
+      cur['in'] = cur['in']! + n('input_tokens') + n('cache_read_input_tokens') + n('cache_creation_input_tokens');
+      cur['out'] = cur['out']! + n('output_tokens');
+      cur['usd'] = cur['usd']! + usd;
+      m[d] = cur;
+      usage.value = m;
+      final p = await SharedPreferences.getInstance();
+      await p.setString(_usageKey, jsonEncode({for (final e in m.entries) '${e.key}': e.value}));
+    } catch (e) {
+      debugPrint('Coach: usage not recorded: $e');
+    }
+  }
+
+  /// Totals for the days from [from] to today: (calls, input tokens, output tokens, US$).
+  static ({int calls, int input, int output, double usd}) spend({int? from}) {
+    var c = 0, i = 0, o = 0;
+    var usd = 0.0;
+    usage.value.forEach((d, v) {
+      if (from != null && d < from) return;
+      c += v['calls']!.toInt();
+      i += v['in']!.toInt();
+      o += v['out']!.toInt();
+      usd += v['usd']!.toDouble();
+    });
+    return (calls: c, input: i, output: o, usd: usd);
+  }
+
   static String _error(http.Response r) {
     try {
       final m = (jsonDecode(r.body) as Map)['error']?['message'];
@@ -99,6 +146,7 @@ class Coach {
           {'role': 'user', 'content': 'Reply with the single word: ready'}
         ],
       });
+      if (r.statusCode == 200) await _record(r);
       return r.statusCode == 200 ? null : _error(r);
     } catch (e) {
       return 'Could not reach Claude. Check your internet connection.';
@@ -291,16 +339,23 @@ Titles at most 40 characters; bodies at most 280 characters. Notifications are r
       final p = await SharedPreferences.getInstance();
       final raw = p.getString(_cacheKey);
       if (raw != null) brief.value = Brief.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      final u = p.getString(_usageKey);
+      if (u != null) {
+        usage.value = {
+          for (final e in (jsonDecode(u) as Map).entries)
+            int.parse('${e.key}'): {for (final f in (e.value as Map).entries) '${f.key}': f.value as num},
+        };
+      }
     } catch (e) {
       debugPrint('Coach: reading cache failed: $e');
     }
   }
 
-  /// Asks Claude for a fresh brief a few seconds after the log stops changing.
-  /// Skips the call when the facts haven't changed since the last brief.
+  /// Asks Claude for a fresh brief. Called when the app opens or comes back to the
+  /// foreground (and on Retry); skips the call when the facts haven't changed.
   static void refresh(AppStore s, {bool force = false}) {
     _debounce?.cancel();
-    _debounce = Timer(Duration(seconds: force ? 0 : 4), () => _run(s, force: force));
+    _debounce = Timer(Duration(seconds: force ? 0 : 1), () => _run(s, force: force));
   }
 
   static Future<void> _run(AppStore s, {bool force = false}) async {
@@ -350,6 +405,7 @@ Titles at most 40 characters; bodies at most 280 characters. Notifications are r
       throw 'Could not reach Claude. Check your internet connection.';
     }
     if (r.statusCode != 200) throw _error(r);
+    await _record(r);
     final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
     if (j['stop_reason'] == 'refusal') throw 'Claude declined to write this one. Try again later.';
     if (j['stop_reason'] == 'max_tokens') throw 'Claude ran out of room. Try again.';
