@@ -21,7 +21,7 @@ class Coach {
   static const days = 7;
   static const _keyName = 'claude_api_key';
   static const _storage = FlutterSecureStorage();
-  static const _cacheKey = 'ai_brief_v2';
+  static const _cacheKey = 'ai_brief_v3';
 
   static String? _key;
   static bool _loaded = false;
@@ -167,13 +167,17 @@ Rules:
 - Quote the user's "why" or today's note when it helps; quote it exactly.
 - Health statements stay general and accurate (for example: strength fades after a few weeks without training; skipping legs for weeks leaves strength imbalances). No medical advice, no diagnosis.
 
-Analysis tab:
-- verdict: the one-line read on today and one supporting line.
-- analysis: one item per habit that matters plus one each for "weight", "steps" and "gym" when that data exists. "area" is the habit id or weight/steps/gym. "status" is bad, watch or good. "title" is the hard fact with numbers. "lacking": what is lacking or going wrong (for good items: what is working). "side_effects": the realistic side effects if this continues. "affects_you": how it hits this user specifically, tied to their goal and their why. "why_today": why not slipping today matters (for good items: what today's win protects). Put the worst first.
-- gym: headline and body on session frequency and muscle balance: which muscles are over-trained or neglected and for how long.
+Analysis tab (use exactly this format, nothing else):
+- analysis: one item per habit that matters plus one each for "weight", "steps" and "gym" when that data exists. Put the worst first. "area" is the habit id or weight/steps/gym. "status" is bad, watch or good. "title" is the hard fact with numbers, one line. Then five short parts, each one to three plain sentences, specific to this user's numbers:
+  - "lacking": what's lacking.
+  - "going_wrong": what's going wrong (for good items: what's going right).
+  - "side_effects": the possible side effects if this continues (for good items: what it is building).
+  - "affects_you": how it could affect this user and their goal, using their why when given.
+  - "why_today": why not slipping today matters.
+- For gym, judge muscle balance from the muscle counts and last-hit dates (e.g. legs not trained in 3 weeks).
 
 Actions tab:
-- actions: 4 to 8 concrete, specific actions drawn from what you observed, each with "when" (Now, Today, Tonight or This week), "area" (as above), a short "title" (an instruction) and "detail" (the why, with the number that justifies it). Include step targets, which muscles to train next, weigh-in reminders and calorie or pace adjustments when relevant.
+- actions: 4 to 8 concrete, specific actions drawn from what you observed. Put the single most important one first. Each has "when" (Now, Today, Tonight or This week), "area" (as above), a short "title" (an instruction, under 60 characters) and "detail" (one sentence: why, with the number that justifies it). Include step targets, which muscles to train next, weigh-in reminders and pace adjustments when relevant.
 
 Reminders: for each day, day 0 = today, write
 - morning (sent early): the one thing to fix or protect that day, and a concrete move. It must also cover every habit in a few words (for example "Yesterday: gym ✕, sleep ✓, sugar ✓") and yesterday's steps when known.
@@ -191,20 +195,19 @@ Titles at most 40 characters; bodies at most 280 characters. Notifications are r
       };
   static final Map<String, dynamic> _note = _obj({'title': _schemaText('Notification title.'), 'body': _schemaText('Notification text.')});
   static final Map<String, dynamic> _schema = _obj({
-    'verdict': _obj({'title': _schemaText('One line on today.'), 'body': _schemaText('One supporting line.')}),
     'analysis': {
       'type': 'array',
       'items': _obj({
         'area': _schemaText('Habit id, or weight, steps or gym.'),
         'status': {'type': 'string', 'enum': ['bad', 'watch', 'good']},
         'title': _schemaText('The hard fact, with numbers.'),
-        'lacking': _schemaText("What's lacking or going wrong (or what's working)."),
+        'lacking': _schemaText("What's lacking."),
+        'going_wrong': _schemaText("What's going wrong (or right)."),
         'side_effects': _schemaText('Possible side effects if it continues.'),
         'affects_you': _schemaText('How it affects this user and their goal.'),
         'why_today': _schemaText('Why not slipping today matters.'),
       }),
     },
-    'gym': _obj({'headline': _schemaText('Gym read in one line.'), 'body': _schemaText('Frequency and muscle balance.')}),
     'actions': {
       'type': 'array',
       'items': _obj({
@@ -423,11 +426,12 @@ class Finding {
     required this.status,
     required this.title,
     required this.lacking,
+    required this.goingWrong,
     required this.sideEffects,
     required this.affectsYou,
     required this.whyToday,
   });
-  final String area, status, title, lacking, sideEffects, affectsYou, whyToday;
+  final String area, status, title, lacking, goingWrong, sideEffects, affectsYou, whyToday;
 
   bool get bad => status == 'bad';
   bool get good => status == 'good';
@@ -437,6 +441,7 @@ class Finding {
         status: '${j['status'] ?? 'watch'}',
         title: '${j['title'] ?? ''}',
         lacking: '${j['lacking'] ?? ''}',
+        goingWrong: '${j['going_wrong'] ?? ''}',
         sideEffects: '${j['side_effects'] ?? ''}',
         affectsYou: '${j['affects_you'] ?? ''}',
         whyToday: '${j['why_today'] ?? ''}',
@@ -446,6 +451,7 @@ class Finding {
         'status': status,
         'title': title,
         'lacking': lacking,
+        'going_wrong': goingWrong,
         'side_effects': sideEffects,
         'affects_you': affectsYou,
         'why_today': whyToday,
@@ -464,9 +470,7 @@ class Brief {
   Brief({
     required this.day,
     required this.sig,
-    required this.verdict,
     required this.analysis,
-    required this.gym,
     required this.actions,
     required this.days,
   });
@@ -474,9 +478,7 @@ class Brief {
   /// The day (todayKey) this brief was written for; days[0] is that day.
   final int day;
   final String sig;
-  final Note verdict;
   final List<Finding> analysis;
-  final Note gym;
   final List<CoachAction> actions;
   final List<List<Note>> days;
 
@@ -497,9 +499,7 @@ class Brief {
   factory Brief.fromJson(Map<String, dynamic> j, {int? day, String? sig}) => Brief(
         day: day ?? (j['day'] as num).toInt(),
         sig: sig ?? (j['sig'] ?? '') as String,
-        verdict: _n(j['verdict']),
         analysis: [for (final c in (j['analysis'] as List? ?? const []).cast<Map>()) Finding.fromJson(c)],
-        gym: _n(j['gym']),
         actions: [for (final c in (j['actions'] as List? ?? const []).cast<Map>()) CoachAction.fromJson(c)],
         days: [
           for (final d in (j['days'] as List? ?? const []).cast<Map>()) [_n(d['morning']), _n(d['midday']), _n(d['night'])],
@@ -509,9 +509,7 @@ class Brief {
   Map<String, dynamic> toJson() => {
         'day': day,
         'sig': sig,
-        'verdict': {'title': verdict.title, 'body': verdict.body},
         'analysis': [for (final f in analysis) f.toJson()],
-        'gym': {'title': gym.title, 'body': gym.body},
         'actions': [for (final a in actions) a.toJson()],
         'days': [
           for (final d in days)

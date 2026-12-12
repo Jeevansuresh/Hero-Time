@@ -10,19 +10,18 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   Map<String, dynamic> reply() => {
-        'verdict': {'title': 'Gym is the problem.', 'body': 'Sugar is holding.'},
         'analysis': [
           {
             'area': 'gym',
             'status': 'bad',
             'title': '5 days, no gym.',
             'lacking': 'Sessions.',
+            'going_wrong': '5 misses.',
             'side_effects': 'Strength fades.',
             'affects_you': 'Fat loss slows.',
             'why_today': 'Day 6 is a habit.'
           }
         ],
-        'gym': {'headline': 'Legs ignored.', 'body': 'No legs in 3 weeks.'},
         'actions': [
           {'when': 'Today', 'area': 'gym', 'title': 'Go at 7.', 'detail': 'Legs.'}
         ],
@@ -46,7 +45,7 @@ void main() {
     expect(back.day, 100);
     expect(back.analysis.single.sideEffects, 'Strength fades.');
     expect(back.actions.single.title, 'Go at 7.');
-    expect(back.gym.title, 'Legs ignored.');
+    expect(back.analysis.single.goingWrong, '5 misses.');
     expect(back.remindersFor(103)![1].title, 'D3');
   });
 
