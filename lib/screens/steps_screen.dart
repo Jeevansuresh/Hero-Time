@@ -18,6 +18,8 @@ class StepsScreen extends StatefulWidget {
 
 class _StepsScreenState extends State<StepsScreen> {
   int _range = 14;
+  int? _sel; // day picked on the chart (null = today)
+  int _listDays = 14;
   String? _msg;
 
   Future<void> _connect(AppStore s) async {
@@ -45,6 +47,9 @@ class _StepsScreenState extends State<StepsScreen> {
     }
 
     final days = [for (var d = today - _range + 1; d <= today; d++) d];
+    final sel = _sel != null && _sel! >= days.first ? _sel! : today;
+    final selSteps = s.steps[sel];
+    final oldest = s.steps.keys.isEmpty ? today : s.steps.keys.reduce((a, b) => a < b ? a : b);
     final best = s.steps.entries.fold<MapEntry<int, int>?>(null, (b, e) => b == null || e.value > b.value ? e : b);
     final week = [for (var d = today - 6; d <= today; d++) s.steps[d] ?? 0].fold<int>(0, (a, b) => a + b);
     final hitGoal = [for (var d = today - 29; d < today; d++) if ((s.steps[d] ?? 0) >= st.stepGoal) d].length;
@@ -151,8 +156,32 @@ class _StepsScreenState extends State<StepsScreen> {
                       ),
                     ),
                 ]),
-                const SizedBox(height: 14),
-                StepBars(days: days, values: [for (final d in days) s.steps[d]], goal: st.stepGoal),
+                const SizedBox(height: 12),
+                // Readout for the tapped day.
+                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(sel == today ? 'Today · ${fmtDay(sel)}' : fmtDay(sel), style: ui(12, color: AppColors.muted)),
+                      Text(selSteps == null ? 'No data' : '${fmtSteps(selSteps)} steps',
+                          style: heading(20, weight: FontWeight.w700)),
+                    ]),
+                  ),
+                  if (selSteps != null)
+                    Text(
+                      '≈ ${fmtSteps(kcal(selSteps))} kcal · ${selSteps >= st.stepGoal ? 'goal hit' : '${(selSteps / st.stepGoal * 100).round()}% of goal'}',
+                      style: ui(12, weight: FontWeight.w600, color: selSteps >= st.stepGoal ? AppColors.olive : AppColors.clay),
+                    ),
+                ]),
+                const SizedBox(height: 10),
+                StepBars(
+                  days: days,
+                  values: [for (final d in days) s.steps[d]],
+                  goal: st.stepGoal,
+                  selected: sel,
+                  onSelect: (d) => setState(() => _sel = d),
+                ),
+                const SizedBox(height: 6),
+                Text('Tap or slide across the bars to see any day.', style: ui(11.5, color: AppColors.faint)),
               ]),
             ),
             const SizedBox(height: 12),
@@ -167,6 +196,40 @@ class _StepsScreenState extends State<StepsScreen> {
               const SizedBox(width: 10),
               _Tile('Goal hit', null, text: '$hitGoal of 30', sub: best == null ? '' : 'Best ${fmtSteps(best.value)}'),
             ]),
+            SectionLabel('Day by day',
+                trailing: GestureDetector(
+                  onTap: () => StepSync.sync(s, days: 30),
+                  child: Text('Re-sync 30 days', style: ui(13, weight: FontWeight.w600, color: AppColors.clay)),
+                )),
+            Panel(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Column(children: [
+                for (var d = today; d > today - _listDays && d >= oldest; d--)
+                  ListTile(
+                    dense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                    title: Text(d == today ? 'Today' : (d == today - 1 ? 'Yesterday' : fmtDay(d)),
+                        style: ui(14, weight: FontWeight.w600)),
+                    subtitle: s.steps[d] == null
+                        ? Text('No data', style: ui(12, color: AppColors.faint))
+                        : Text('≈ ${fmtSteps(kcal(s.steps[d]!))} kcal', style: ui(12, color: AppColors.muted)),
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(s.steps[d] == null ? '–' : fmtSteps(s.steps[d]!), style: ui(14.5, weight: FontWeight.w700)),
+                      const SizedBox(width: 8),
+                      Icon(
+                        (s.steps[d] ?? 0) >= st.stepGoal ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                        size: 18,
+                        color: (s.steps[d] ?? 0) >= st.stepGoal ? AppColors.olive : AppColors.line,
+                      ),
+                    ]),
+                  ),
+                if (today - _listDays >= oldest)
+                  TextButton(
+                    onPressed: () => setState(() => _listDays += 30),
+                    child: Text('Show older days', style: ui(13.5, weight: FontWeight.w600, color: AppColors.clay)),
+                  ),
+              ]),
+            ),
             const SectionLabel('Settings'),
             Panel(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),

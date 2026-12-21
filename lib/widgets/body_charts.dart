@@ -126,25 +126,44 @@ class _WeightPainter extends CustomPainter {
 
 /// Daily step bars with a goal line. [values] oldest first; null = no data.
 class StepBars extends StatelessWidget {
-  const StepBars({super.key, required this.days, required this.values, required this.goal, this.height = 150});
+  const StepBars(
+      {super.key, required this.days, required this.values, required this.goal, this.height = 150, this.selected, this.onSelect});
   final List<int> days;
   final List<int?> values;
   final int goal;
   final double height;
 
+  /// Highlighted day, and a callback when a bar is tapped or dragged over.
+  final int? selected;
+  final ValueChanged<int>? onSelect;
+
   @override
-  Widget build(BuildContext context) => SizedBox(
-        height: height,
-        width: double.infinity,
-        child: CustomPaint(painter: _StepPainter(days, values, goal)),
-      );
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        void pick(Offset p) {
+          if (onSelect == null || days.isEmpty) return;
+          final i = (p.dx / c.maxWidth * days.length).floor().clamp(0, days.length - 1);
+          onSelect!(days[i]);
+        }
+
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (d) => pick(d.localPosition),
+          onHorizontalDragUpdate: (d) => pick(d.localPosition),
+          child: SizedBox(
+            height: height,
+            width: double.infinity,
+            child: CustomPaint(painter: _StepPainter(days, values, goal, selected)),
+          ),
+        );
+      });
 }
 
 class _StepPainter extends CustomPainter {
-  _StepPainter(this.days, this.values, this.goal);
+  _StepPainter(this.days, this.values, this.goal, this.selected);
   final List<int> days;
   final List<int?> values;
   final int goal;
+  final int? selected;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -160,12 +179,17 @@ class _StepPainter extends CustomPainter {
       final bh = v == null ? 0.0 : (v / hi * h).clamp(v > 0 ? 3.0 : 0.0, h);
       final r = RRect.fromRectAndRadius(Rect.fromLTWH(cx - bw / 2, h - bh, bw, bh), const Radius.circular(5));
       final bg = RRect.fromRectAndRadius(Rect.fromLTWH(cx - bw / 2, 0, bw, h), const Radius.circular(5));
-      canvas.drawRRect(bg, Paint()..color = AppColors.empty.withValues(alpha: .6));
-      if (bh > 0) canvas.drawRRect(r, Paint()..color = (v! >= goal ? AppColors.olive : AppColors.clay));
+      final sel = selected == days[i];
+      canvas.drawRRect(bg, Paint()..color = sel ? AppColors.line : AppColors.empty.withValues(alpha: .6));
+      if (bh > 0) {
+        final c = v! >= goal ? AppColors.olive : AppColors.clay;
+        canvas.drawRRect(r, Paint()..color = selected == null || sel ? c : c.withValues(alpha: .55));
+      }
       if (n <= 14 || i % 2 == (n - 1) % 2) {
         final t = dayDate(days[i]);
         final tp = TextPainter(
-          text: TextSpan(text: n <= 7 ? weekdayShort[t.weekday - 1][0] : '${t.day}', style: ui(9.5, color: AppColors.faint)),
+          text: TextSpan(text: n <= 7 ? weekdayShort[t.weekday - 1][0] : '${t.day}', style: ui(9.5,
+                  color: sel ? AppColors.text : AppColors.faint, weight: sel ? FontWeight.w700 : FontWeight.w500)),
           textDirection: TextDirection.ltr,
         )..layout();
         tp.paint(canvas, Offset(cx - tp.width / 2, h + 5));

@@ -81,12 +81,13 @@ class StepSync {
 
   /// Foreground sync: fills in the days since the last sync (up to 30).
   /// Returns null on success, or what went wrong.
-  static Future<String?> sync(AppStore s) async {
+  /// [days] re-reads that many days regardless of the last sync (max 30).
+  static Future<String?> sync(AppStore s, {int? days}) async {
     if (!supported || !s.settings.stepsLinked || busy.value) return null;
     busy.value = true;
     try {
       final last = s.stepsSyncedAt;
-      final gap = last == null ? 30 : (todayKey() - dayKey(last) + 2).clamp(2, 30);
+      final gap = days?.clamp(1, 30) ?? (last == null ? 30 : (todayKey() - dayKey(last) + 2).clamp(2, 30));
       final has = await _health.hasPermissions(_types, permissions: const [HealthDataAccess.READ]);
       if (has == false) {
         error.value = 'Step access was turned off. Tap Connect to allow it again.';
