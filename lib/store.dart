@@ -263,8 +263,14 @@ class AppStore extends ChangeNotifier {
   }
 
   /// Today's food budget: plan + activity, balanced over the week.
-  ({double kcal, double carried, double burned}) budgetFor(int today) =>
-      todayBudget(target: nutritionTargets.kcal, kcalByDay: kcalByDay, burnedByDay: burnedByDay, today: today);
+  ({double kcal, double carried, double burned}) budgetFor(int today) {
+    final t = nutritionTargets.kcal;
+    if (!settings.weekBalance) {
+      final burned = burnedByDay[today] ?? 0;
+      return (kcal: t + burned, carried: 0, burned: burned);
+    }
+    return todayBudget(target: t, kcalByDay: kcalByDay, burnedByDay: burnedByDay, today: today);
+  }
 
   void upsertActivity(ActivityItem a) {
     final i = activities.indexWhere((x) => x.id == a.id);

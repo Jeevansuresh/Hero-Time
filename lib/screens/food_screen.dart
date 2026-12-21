@@ -96,29 +96,60 @@ class _FoodScreenState extends State<FoodScreen> {
                         style: heading(22, weight: FontWeight.w700, color: left < 0 ? AppColors.clay : AppColors.text)),
                     const SizedBox(height: 4),
                     Text(
-                      isToday ? 'Eat about ${fmtKcal(goal)} kcal today' : 'Budget was ${fmtKcal(goal)} kcal',
+                      'Eaten ${fmtKcal(tot.kcal)} of ${fmtKcal(goal)} kcal${isToday ? ' today' : ''}',
                       style: ui(13, color: AppColors.muted),
                     ),
-                    if (burned > 0)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text('Includes ${fmtKcal(burned)} kcal you burned in activity',
-                            style: ui(11.5, color: AppColors.olive, weight: FontWeight.w600, height: 1.35)),
-                      ),
-                    if (carry.abs() >= 25)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          carry < 0
-                              ? '${fmtKcal(-carry)} less than usual, to make up for earlier this week'
-                              : '${fmtKcal(carry)} more than usual, since you were under earlier this week',
-                          style: ui(11.5, color: AppColors.muted, height: 1.35),
-                        ),
-                      ),
                   ]),
                 ),
               ]),
-              const SizedBox(height: 18),
+              const SizedBox(height: 14),
+              // Goal + activity ± week balance = today's number, with the goal one tap away.
+              Material(
+                color: AppColors.bg,
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => showCalorieGoalDialog(context),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+                    child: Row(children: [
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(t.custom ? 'Your calorie goal' : 'Calorie goal (auto)', style: ui(11.5, color: AppColors.muted)),
+                          const SizedBox(height: 2),
+                          Text('${fmtKcal(t.kcal)} kcal a day', style: ui(15, weight: FontWeight.w700)),
+                          if (burned > 0 || carry.abs() >= 1)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 3),
+                              child: Text(
+                                [
+                                  'Goal ${fmtKcal(t.kcal)}',
+                                  if (burned > 0) '+ ${fmtKcal(burned)} activity',
+                                  if (carry >= 1) '+ ${fmtKcal(carry)} under earlier this week',
+                                  if (carry <= -1) '− ${fmtKcal(-carry)} over earlier this week',
+                                  '= ${fmtKcal(goal)}',
+                                ].join(' '),
+                                style: ui(11.5, color: AppColors.muted, height: 1.35),
+                              ),
+                            ),
+                        ]),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(color: AppColors.claySoft, borderRadius: BorderRadius.circular(999)),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          const Icon(Icons.edit_outlined, size: 15, color: AppColors.clay),
+                          const SizedBox(width: 4),
+                          Text('Set goal', style: ui(12.5, weight: FontWeight.w600, color: AppColors.clay)),
+                        ]),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              const SizedBox(height: 14),
               _Bar('Protein', tot.protein, t.protein, 'g', goodWhenHigh: true),
               _Bar('Added sugar', tot.addedSugar, t.addedSugarLimit, 'g', limit: true),
               _Bar('Fiber', tot.fiber, t.fiber, 'g', goodWhenHigh: true),
@@ -177,7 +208,13 @@ class _FoodScreenState extends State<FoodScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
               child: Column(children: [
                 for (final f in items)
-                  ListTile(
+                  _Swipe(
+                    id: f.id,
+                    onDelete: () {
+                      s.deleteFood(f.id);
+                      _undo(context, '${f.name} deleted', () => s.upsertFood(f));
+                    },
+                    child: ListTile(
                     dense: true,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 10),
                     title: Text(f.name, style: ui(14.5, weight: FontWeight.w600)),
@@ -189,10 +226,15 @@ class _FoodScreenState extends State<FoodScreen> {
                       ].join(' · '),
                       style: ui(12, color: AppColors.muted),
                     ),
-                    trailing: Text('${fmtKcal(f.kcal)} kcal', style: ui(13.5, weight: FontWeight.w600)),
+                    trailing: _Trailing('${fmtKcal(f.kcal)} kcal'),
                     onTap: () => showFoodSheet(context, day: _day, item: f),
-                  ),
+                  )),
               ]),
+            ),
+          if (items.isNotEmpty || acts.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8, left: 4),
+              child: Text('Tap an entry to edit it. Swipe left to delete.', style: ui(11.5, color: AppColors.faint)),
             ),
           SectionLabel('Activity',
               trailing: GestureDetector(
@@ -210,15 +252,21 @@ class _FoodScreenState extends State<FoodScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
               child: Column(children: [
                 for (final a in acts)
-                  ListTile(
+                  _Swipe(
+                    id: a.id,
+                    onDelete: () {
+                      s.deleteActivity(a.id);
+                      _undo(context, '${a.name} deleted', () => s.upsertActivity(a));
+                    },
+                    child: ListTile(
                     dense: true,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 10),
                     leading: const Icon(Icons.local_fire_department_outlined, color: AppColors.olive),
                     title: Text(a.name, style: ui(14.5, weight: FontWeight.w600)),
                     subtitle: a.minutes > 0 ? Text('${a.minutes} min', style: ui(12, color: AppColors.muted)) : null,
-                    trailing: Text('−${fmtKcal(a.kcal)} kcal', style: ui(13.5, weight: FontWeight.w600, color: AppColors.olive)),
+                    trailing: _Trailing('−${fmtKcal(a.kcal)} kcal', color: AppColors.olive),
                     onTap: () => showActivitySheet(context, day: _day, item: a),
-                  ),
+                  )),
               ]),
             ),
           const SectionLabel('This week'),
@@ -234,6 +282,46 @@ class _FoodScreenState extends State<FoodScreen> {
     );
   }
 }
+
+/// Swipe left to delete.
+class _Swipe extends StatelessWidget {
+  const _Swipe({required this.id, required this.onDelete, required this.child});
+  final String id;
+  final VoidCallback onDelete;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Dismissible(
+        key: ValueKey('swipe-$id'),
+        direction: DismissDirection.endToStart,
+        onDismissed: (_) => onDelete(),
+        background: Container(
+          alignment: Alignment.centerRight,
+          padding: const EdgeInsets.only(right: 18),
+          decoration: BoxDecoration(color: AppColors.claySoft, borderRadius: BorderRadius.circular(14)),
+          child: const Icon(Icons.delete_outline_rounded, color: AppColors.clay),
+        ),
+        child: child,
+      );
+}
+
+/// kcal plus a small edit hint, so rows read as tappable.
+class _Trailing extends StatelessWidget {
+  const _Trailing(this.text, {this.color = AppColors.text});
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Text(text, style: ui(13.5, weight: FontWeight.w600, color: color)),
+        const SizedBox(width: 8),
+        const Icon(Icons.edit_outlined, size: 16, color: AppColors.faint),
+      ]);
+}
+
+void _undo(BuildContext context, String msg, VoidCallback undo) => ScaffoldMessenger.maybeOf(context)
+  ?..hideCurrentSnackBar()
+  ..showSnackBar(SnackBar(content: Text(msg), action: SnackBarAction(label: 'Undo', onPressed: undo)));
 
 class _Bar extends StatelessWidget {
   const _Bar(this.label, this.value, this.target, this.unit, {this.goodWhenHigh = false, this.limit = false});
@@ -300,6 +388,18 @@ class _WeekPanel extends StatelessWidget {
               Text(avg.avg == null ? '–' : fmtKcal(avg.avg!), style: heading(24, weight: FontWeight.w700)),
               Text(avg.avg == null ? 'Avg per day, last 7 days' : 'Avg per day, last 7 days (${avg.days} logged)',
                   style: ui(11.5, color: AppColors.muted)),
+              if (avg.avg != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Text(
+                    (avg.avg! - target).abs() < 25
+                        ? 'Right on your goal'
+                        : avg.avg! > target
+                            ? '${fmtKcal(avg.avg! - target)} over goal'
+                            : '${fmtKcal(target - avg.avg!)} under goal',
+                    style: ui(12, weight: FontWeight.w600, color: avg.avg! > target + 25 ? AppColors.clay : AppColors.olive),
+                  ),
+                ),
             ]),
           ),
           Expanded(
@@ -342,7 +442,7 @@ class _WeekPanel extends StatelessWidget {
           ]),
         ),
         const SizedBox(height: 6),
-        Text('Line = your daily plan of ${fmtKcal(target)} kcal. Bars turn clay when a day went over plan plus activity.',
+        Text('Line = your goal of ${fmtKcal(target)} kcal. Bars turn clay when a day went over goal plus activity.',
             style: ui(11.5, color: AppColors.muted, height: 1.4)),
       ]),
     );
@@ -374,7 +474,9 @@ class _TargetsPanel extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         row('You burn about', '${fmtKcal(t.maintenance)} kcal/day'),
         row(
-          st.goalLose ? 'To lose ${fmtKg(st.goalRate)} kg a week' : 'To gain ${fmtKg(st.goalRate)} kg a week',
+          t.custom
+              ? 'Your calorie goal'
+              : (st.goalLose ? 'To lose ${fmtKg(st.goalRate)} kg a week' : 'To gain ${fmtKg(st.goalRate)} kg a week'),
           t.custom ? '${fmtKcal(t.kcal)} kcal (set by you)' : '${fmtKcal(t.kcal)} kcal/day',
         ),
         row('Protein', '${fmtG(t.protein)} g/day'),
@@ -764,6 +866,65 @@ Future<void> showActivitySheet(BuildContext context, {required int day, Activity
       ),
     ),
   );
+}
+
+/// Set (or clear) the daily calorie goal. Empty = worked out from your weight goal.
+Future<void> showCalorieGoalDialog(BuildContext context) async {
+  final s = StoreScope.read(context);
+  final st = s.settings;
+  final auto = NutritionTargets(
+    kg: s.weightAt() ?? defaultWeightKg,
+    lose: st.goalLose,
+    rate: st.goalRate,
+    heightCm: st.heightCm,
+    age: st.age,
+    male: st.male,
+    avgSteps: st.stepsLinked ? s.avgSteps7 : null,
+  ).kcal;
+  final c = TextEditingController(text: st.kcalTarget?.toString() ?? '');
+  var balance = st.weekBalance;
+  final result = await showDialog<String>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) => AlertDialog(
+        title: Text('Daily calorie goal', style: heading(19)),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          TextField(
+            controller: c,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            style: heading(22),
+            decoration: fieldDeco(hint: fmtKcal(auto).replaceAll(',', '')).copyWith(fillColor: AppColors.bg, suffixText: 'kcal'),
+          ),
+          const SizedBox(height: 8),
+          Text('Leave empty to use the auto goal: ${fmtKcal(auto)} kcal, from your weight goal and body.',
+              style: ui(12, color: AppColors.muted, height: 1.4)),
+          const SizedBox(height: 8),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: balance,
+            activeThumbColor: AppColors.olive,
+            onChanged: (v) => set(() => balance = v),
+            title: Text('Balance over the week', style: ui(13.5, weight: FontWeight.w600)),
+            subtitle: Text('Eat a little less after a big day, a little more after a light one.',
+                style: ui(11.5, color: AppColors.muted, height: 1.35)),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel', style: ui(14, color: AppColors.muted))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, c.text),
+              child: Text('Save', style: ui(14, weight: FontWeight.w700, color: AppColors.olive))),
+        ],
+      ),
+    ),
+  );
+  if (result == null) return;
+  final k = int.tryParse(result);
+  s.updateSettings((x) => x
+    ..kcalTarget = k != null && k >= 800 && k <= 6000 ? k : null
+    ..weekBalance = balance);
 }
 
 /// Age, sex, height and an optional fixed calorie target.

@@ -208,6 +208,9 @@ class Settings {
   bool? male;
   int? kcalTarget;
 
+  /// Move today's calories up or down to make up for earlier days this week.
+  bool weekBalance = true;
+
   /// What to call you in copy: your name, or a neutral fallback.
   String get displayName => petName.trim().isEmpty ? 'there' : petName.trim();
 
@@ -227,6 +230,7 @@ class Settings {
         if (age != null) 'age': age,
         if (male != null) 'male': male,
         if (kcalTarget != null) 'kcalTarget': kcalTarget,
+        'weekBalance': weekBalance,
       };
 
   /// Older versions stored a companion name that defaulted to "Ben" (or "Ember");
@@ -250,7 +254,8 @@ class Settings {
       ..stepsLinked = (j['stepsLinked'] ?? false) as bool
       ..age = (j['age'] as num?)?.toInt()
       ..male = j['male'] as bool?
-      ..kcalTarget = (j['kcalTarget'] as num?)?.toInt();
+      ..kcalTarget = (j['kcalTarget'] as num?)?.toInt()
+      ..weekBalance = (j['weekBalance'] ?? true) as bool;
   }
 }
 
