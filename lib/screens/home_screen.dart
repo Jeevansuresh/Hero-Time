@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../body.dart';
 import '../models.dart';
+import '../nutrition.dart';
 import '../stats.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets/habit_card.dart';
 import '../widgets/clay.dart';
+import 'food_screen.dart';
 import 'habit_editor_screen.dart';
 import 'steps_screen.dart';
 import 'weight_screen.dart';
@@ -142,6 +144,8 @@ class HomeScreen extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             const _BodyRow(),
+            const SizedBox(height: 10),
+            const _FoodCard(),
             const SizedBox(height: 16),
             if (s.habits.isEmpty)
               Panel(
@@ -239,6 +243,62 @@ class _BodyRow extends StatelessWidget {
               ),
             ]),
           ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Today's calories against the budget, protein and added sugar; opens Food.
+class _FoodCard extends StatelessWidget {
+  const _FoodCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = StoreScope.of(context);
+    final today = todayKey();
+    final t = s.nutritionTargets;
+    final tot = Totals.of(s.foodOn(today));
+    final goal = s.budgetFor(today).kcal;
+    final left = goal - tot.kcal;
+    return Panel(
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FoodScreen())),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Text('Food', style: ui(12.5, weight: FontWeight.w600)),
+          const Spacer(),
+          GestureDetector(
+            onTap: () => pasteFromChatGpt(context, day: today),
+            child: Row(children: [
+              Text('Paste from ChatGPT', style: ui(12, weight: FontWeight.w600, color: AppColors.clay)),
+              const SizedBox(width: 4),
+              const Icon(Icons.content_paste_rounded, size: 16, color: AppColors.clay),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 6),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text(fmtKcal(tot.kcal), style: heading(22, weight: FontWeight.w700)),
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 3),
+            child: Text('/ ${fmtKcal(goal)} kcal', style: ui(12.5, color: AppColors.muted)),
+          ),
+          const Spacer(),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 3),
+            child: Text(left >= 0 ? '${fmtKcal(left)} left' : '${fmtKcal(-left)} over',
+                style: ui(12.5, weight: FontWeight.w600, color: left < 0 ? AppColors.clay : AppColors.olive)),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        XpBar(value: goal <= 0 ? 0 : tot.kcal / goal, color: left < 0 ? AppColors.clay : AppColors.olive, height: 6),
+        const SizedBox(height: 8),
+        Text(
+          'Protein ${fmtG(tot.protein)}/${fmtG(t.protein)} g · Added sugar ${fmtG(tot.addedSugar)}/${fmtG(t.addedSugarLimit)} g',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: ui(11.5, color: tot.addedSugar > t.addedSugarLimit ? AppColors.clay : AppColors.muted),
         ),
       ]),
     );

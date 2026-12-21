@@ -202,6 +202,12 @@ class Settings {
   int stepGoal = 10000;
   bool stepsLinked = false;
 
+  /// Food: age and sex for the calorie estimate (null = not set), and an optional
+  /// fixed daily calorie target that replaces the estimate.
+  int? age;
+  bool? male;
+  int? kcalTarget;
+
   /// What to call you in copy: your name, or a neutral fallback.
   String get displayName => petName.trim().isEmpty ? 'there' : petName.trim();
 
@@ -218,6 +224,9 @@ class Settings {
         if (heightCm != null) 'heightCm': heightCm,
         'stepGoal': stepGoal,
         'stepsLinked': stepsLinked,
+        if (age != null) 'age': age,
+        if (male != null) 'male': male,
+        if (kcalTarget != null) 'kcalTarget': kcalTarget,
       };
 
   /// Older versions stored a companion name that defaulted to "Ben" (or "Ember");
@@ -238,7 +247,10 @@ class Settings {
       ..goalTargetKg = (j['goalTargetKg'] as num?)?.toDouble()
       ..heightCm = (j['heightCm'] as num?)?.toDouble()
       ..stepGoal = ((j['stepGoal'] as num?)?.toInt() ?? 10000).clamp(1000, 50000).toInt()
-      ..stepsLinked = (j['stepsLinked'] ?? false) as bool;
+      ..stepsLinked = (j['stepsLinked'] ?? false) as bool
+      ..age = (j['age'] as num?)?.toInt()
+      ..male = j['male'] as bool?
+      ..kcalTarget = (j['kcalTarget'] as num?)?.toInt();
   }
 }
 

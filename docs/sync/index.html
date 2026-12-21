@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sync to Hero Time</title>
+<style>
+  :root { --bg:#F5F0E1; --surface:#FFFCF5; --line:#E6DCC6; --ink:#2B2420; --muted:#6B5E52; --clay:#A34B26; --olive:#4D5B26; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width:520px; margin:0 auto; padding:28px 18px 40px; }
+  h1 { font-family: Georgia, "Times New Roman", serif; font-weight:600; font-size:28px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 18px; }
+  .card { background:var(--surface); border-radius:20px; padding:6px 16px; box-shadow:0 1px 2px #502e140f, 0 6px 16px #502e140d; }
+  .row { display:flex; justify-content:space-between; gap:12px; padding:11px 0; border-bottom:1px solid var(--line); }
+  .row:last-child { border-bottom:0; }
+  .name { font-weight:600; }
+  .meta { color:var(--muted); font-size:12.5px; }
+  .kcal { font-weight:700; white-space:nowrap; }
+  .total { font-weight:700; }
+  a.btn { display:block; text-align:center; margin:20px 0 10px; padding:15px; border-radius:999px; background:var(--clay); color:#FFFCF5; font-weight:600; text-decoration:none; font-size:16px; }
+  .hint { color:var(--muted); font-size:12.5px; text-align:center; }
+  .err { color:var(--clay); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sync to Hero Time</h1>
+  <p class="sub" id="sub">Reading your meal…</p>
+  <div class="card" id="list"></div>
+  <a class="btn" id="open" href="#">Open in Hero Time</a>
+  <p class="hint">Hero Time shows the meal first. Nothing is saved until you tap Add.</p>
+</main>
+<script>
+(function () {
+  var q = location.search.replace(/^\?/, '');
+  var params = new URLSearchParams(q);
+  var m = params.get('m') || '';
+  var d = params.get('d') || '';
+  var list = document.getElementById('list');
+  var sub = document.getElementById('sub');
+  var rows = m.split(';').filter(function (x) { return x.trim(); }).map(function (r) {
+    var p = r.split('~');
+    var n = function (i) { var v = parseFloat(p[i]); return isNaN(v) ? 0 : v; };
+    return { name: p[0] || '', qty: p[1] || '', kcal: n(2), p: n(3), c: n(4), f: n(5), fb: n(6), s: n(7) };
+  });
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  if (!rows.length) {
+    sub.innerHTML = '<span class="err">This link has no meal in it. Ask ChatGPT to send the sync link again.</span>';
+    list.style.display = 'none';
+    document.getElementById('open').style.display = 'none';
+    return;
+  }
+  var t = { kcal: 0, p: 0, s: 0 };
+  list.innerHTML = rows.map(function (r) {
+    t.kcal += r.kcal; t.p += r.p; t.s += r.s;
+    return '<div class="row"><div><div class="name">' + esc(r.name) + '</div><div class="meta">' +
+      esc([r.qty, 'P ' + r.p + ' · C ' + r.c + ' · F ' + r.f, 'added sugar ' + r.s + ' g'].filter(Boolean).join(' · ')) +
+      '</div></div><div class="kcal">' + Math.round(r.kcal) + ' kcal</div></div>';
+  }).join('') + '<div class="row total"><div>Total</div><div>' + Math.round(t.kcal) + ' kcal · ' + Math.round(t.p) + ' g protein</div></div>';
+  sub.textContent = (d ? d + ' · ' : '') + rows.length + ' item' + (rows.length === 1 ? '' : 's');
+  var android = /Android/i.test(navigator.userAgent);
+  var href = android
+    ? 'intent://sync?' + q + '#Intent;scheme=herotime;package=com.jeevan.ember;end'
+    : 'herotime://sync?' + q;
+  var btn = document.getElementById('open');
+  btn.href = href;
+  // Try to hand straight over to the app; the button stays as the fallback.
+  setTimeout(function () { location.href = href; }, 150);
+})();
+</script>
+</body>
+</html>

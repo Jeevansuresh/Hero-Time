@@ -149,7 +149,11 @@ class Analytics {
     }
     for (var w = 11; w >= 0; w--) {
       final s = ws - 7 * w;
-      final from = math.max(s, start), to = math.min(s + 6, today);
+      final from = math.max(s, start);
+      var to = math.min(s + 6, today);
+      // Today is still in progress: leave it out until it's logged (so a Monday
+      // morning doesn't read as a 0% week).
+      if (to == today && !logged(h, today)) to = today - 1;
       if (to < from) {
         m.weekly.add(null);
         continue;

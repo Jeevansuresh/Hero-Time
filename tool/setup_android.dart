@@ -17,6 +17,7 @@ void main() {
   _patchSigning();
   _patchManifest();
   _patchHealthConnect();
+  _patchSyncLinks();
   stdout.writeln('\nDone. Now run:  flutter pub get && flutter run');
 }
 
@@ -249,6 +250,32 @@ void _patchHealthConnect() {
   }
   f.writeAsStringSync(s);
   stdout.writeln('✓ ${f.path}: Health Connect permissions, queries, rationale and usage alias');
+}
+
+/// "Sync to Hero Time" links from ChatGPT: the web page at
+/// jeevansuresh.github.io/Hero-Time/sync/ hands off to herotime://sync?…, which
+/// opens the app. Flutter's own deep-link routing is turned off so app_links
+/// gets the link instead of the Navigator.
+void _patchSyncLinks() {
+  final f = File('android/app/src/main/AndroidManifest.xml');
+  var s = f.readAsStringSync();
+  if (!s.contains('android:scheme="herotime"')) {
+    final a = s.indexOf('android:name=".MainActivity"');
+    if (a < 0) _fail('Could not find .MainActivity in the manifest.');
+    final end = s.indexOf('</activity>', a);
+    s = s.substring(0, end) +
+        '''    <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="herotime" android:host="sync" />
+            </intent-filter>
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
+        ''' +
+        s.substring(end);
+  }
+  f.writeAsStringSync(s);
+  stdout.writeln('✓ ${f.path}: herotime://sync links');
 }
 
 Never _fail(String msg) {

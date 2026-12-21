@@ -1,8 +1,13 @@
+import 'dart:async';
+
+import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'coach.dart';
 import 'notifications.dart';
+import 'nutrition.dart';
+import 'screens/food_screen.dart';
 import 'sfx.dart';
 import 'screens/root_shell.dart';
 import 'stats.dart';
@@ -61,14 +66,31 @@ class HeroTimeApp extends StatefulWidget {
 }
 
 class _HeroTimeAppState extends State<HeroTimeApp> with WidgetsBindingObserver {
+  StreamSubscription<Uri>? _links;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // "Sync to Hero Time" links from ChatGPT arrive as herotime://sync?d=…&m=…
+    // (the first one too: uriLinkStream replays the link the app was opened with).
+    try {
+      _links = AppLinks().uriLinkStream.listen(_openLink, onError: (_) {});
+    } catch (_) {}
+  }
+
+  void _openLink(Uri uri) {
+    final m = parseMeals(uri.toString());
+    if (m == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = navigatorKey.currentContext;
+      if (ctx != null) showImportSheet(ctx, m);
+    });
   }
 
   @override
   void dispose() {
+    _links?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

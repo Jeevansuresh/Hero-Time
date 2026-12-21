@@ -10,6 +10,7 @@ import 'awareness.dart';
 import 'body.dart';
 import 'gym.dart';
 import 'models.dart';
+import 'nutrition.dart';
 import 'notifications.dart';
 import 'store.dart';
 
@@ -160,7 +161,7 @@ class Coach {
 Voice: straight talk. Talk like a close friend who calls them out: short, punchy sentences, plain words, a little humour is fine. If a name is given, use it now and then; otherwise don't address them by name. Never insulting, never preachy.
 
 Rules:
-- The facts you are given are everything the app knows: habits done (true), missed (false) or not logged (null) each day, notes, tags (for the gym these are the muscles trained), each habit's priority and the user's own "why", plus body data when present: logged weights, the weight goal (lose or gain, kg per week, optional target), daily step totals with approximate walking calories, and gym session and muscle counts. Use only facts that appear there. Never invent mood, hours of sleep, food eaten or anything else that isn't tracked.
+- The facts you are given are everything the app knows: habits done (true), missed (false) or not logged (null) each day, notes, tags (for the gym these are the muscles trained), each habit's priority and the user's own "why", plus body data when present: logged weights, the weight goal (lose or gain, kg per week, optional target), daily step totals with approximate walking calories, gym session and muscle counts, and food logged per day (calories, protein, carbs, fat, fiber, added sugar) against a daily calorie target, and activities (sports, workouts) with calories burned. Use only facts that appear there. Never invent mood, hours of sleep, food on days with nothing logged, or anything else that isn't tracked.
 - "quit" habits count clean days: true means they stayed clean, false means they gave in.
 - Priority decides how hard you push: Non-negotiable slips get the hardest line, Lighter ones a light touch.
 - Connect the dots between steps, gym sessions and the weight trend whenever the data allows (e.g. weeks with more gym days or more steps vs what the scale did). Calorie numbers are estimates; say "about".
@@ -168,7 +169,7 @@ Rules:
 - Health statements stay general and accurate (for example: strength fades after a few weeks without training; skipping legs for weeks leaves strength imbalances). No medical advice, no diagnosis.
 
 Analysis tab (use exactly this format, nothing else):
-- analysis: one item per habit that matters plus one each for "weight", "steps" and "gym" when that data exists. Put the worst first. "area" is the habit id or weight/steps/gym. "status" is bad, watch or good. "title" is the hard fact with numbers, one line. Then five short parts, each one to three plain sentences, specific to this user's numbers:
+- analysis: one item per habit that matters plus one each for "weight", "steps", "gym" and "food" when that data exists. Put the worst first. "area" is the habit id or weight/steps/gym/food. "status" is bad, watch or good. "title" is the hard fact with numbers, one line. Then five short parts, each one to three plain sentences, specific to this user's numbers:
   - "lacking": what's lacking.
   - "going_wrong": what's going wrong (for good items: what's going right).
   - "side_effects": the possible side effects if this continues (for good items: what it is building).
@@ -198,7 +199,7 @@ Titles at most 40 characters; bodies at most 280 characters. Notifications are r
     'analysis': {
       'type': 'array',
       'items': _obj({
-        'area': _schemaText('Habit id, or weight, steps or gym.'),
+        'area': _schemaText('Habit id, or weight, steps, gym or food.'),
         'status': {'type': 'string', 'enum': ['bad', 'watch', 'good']},
         'title': _schemaText('The hard fact, with numbers.'),
         'lacking': _schemaText("What's lacking."),
@@ -212,7 +213,7 @@ Titles at most 40 characters; bodies at most 280 characters. Notifications are r
       'type': 'array',
       'items': _obj({
         'when': {'type': 'string', 'enum': ['Now', 'Today', 'Tonight', 'This week']},
-        'area': _schemaText('Habit id, or weight, steps or gym.'),
+        'area': _schemaText('Habit id, or weight, steps, gym or food.'),
         'title': _schemaText('Short instruction.'),
         'detail': _schemaText('Why, with the number behind it.'),
       }),
@@ -318,6 +319,42 @@ Titles at most 40 characters; bodies at most 280 characters. Notifications are r
         'muscle_sessions_all_time': gAll.muscles,
         'muscle_sessions_last_30_days': g30.muscles,
         'muscle_last_hit': {for (final e in gAll.lastHit.entries) e.key: day(e.value)},
+      };
+    }
+    final kByDay = s.kcalByDay;
+    final burned = s.burnedByDay;
+    final actDays = [for (var d = today - 14; d < today; d++) if (burned.containsKey(d)) d];
+    if (actDays.isNotEmpty) {
+      out['activities'] = {
+        'note': 'Workouts and sports with kcal burned above resting (ChatGPT estimate or entered by hand). These raise that day\'s food budget.',
+        'by_day': {
+          for (final d in actDays) day(d): [for (final a in s.activitiesOn(d)) {'name': a.name, 'minutes': a.minutes, 'kcal': a.kcal.round()}],
+        },
+      };
+    }
+    final foodDays = [for (var d = today - 14; d < today; d++) if (kByDay.containsKey(d)) d];
+    if (foodDays.isNotEmpty) {
+      final t = s.nutritionTargets;
+      out['food'] = {
+        'daily_kcal_target': t.kcal.round(),
+        'estimated_burn_kcal': t.maintenance.round(),
+        'protein_target_g': t.protein.round(),
+        'added_sugar_limit_g': t.addedSugarLimit.round(),
+        'note': 'Logged from ChatGPT estimates or by hand. Days not listed had nothing logged (unknown, not zero). Sugar is added sugar only.',
+        'by_day': {
+          for (final d in foodDays)
+            day(d): () {
+              final x = Totals.of(s.foodOn(d));
+              return {
+                'kcal': x.kcal.round(),
+                'protein_g': x.protein.round(),
+                'carbs_g': x.carbs.round(),
+                'fat_g': x.fat.round(),
+                'fiber_g': x.fiber.round(),
+                'added_sugar_g': x.addedSugar.round(),
+              };
+            }(),
+        },
       };
     }
     final patterns = bodyPatterns(

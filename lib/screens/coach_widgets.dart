@@ -13,6 +13,7 @@ import 'root_shell.dart';
     'weight' => ('⚖️', 'Weight'),
     'steps' => ('👟', 'Steps'),
     'gym' => ('🏋️', 'Gym'),
+    'food' => ('🍽️', 'Food'),
     'sleep' => ('🌙', 'Sleep'),
     _ => ('•', area.isEmpty ? 'General' : '${area[0].toUpperCase()}${area.substring(1)}'),
   };
