@@ -30,13 +30,14 @@
   <p class="sub" id="sub">Reading your meal…</p>
   <div class="card" id="list"></div>
   <a class="btn" id="open" href="#">Open in Hero Time</a>
-  <p class="hint">Hero Time shows the meal first. Nothing is saved until you tap Add.</p>
+  <p class="hint">Hero Time shows it first. Nothing is saved until you tap Add.</p>
 </main>
 <script>
 (function () {
   var q = location.search.replace(/^\?/, '');
   var params = new URLSearchParams(q);
   var m = params.get('m') || '';
+  var a = params.get('a') || '';
   var d = params.get('d') || '';
   var list = document.getElementById('list');
   var sub = document.getElementById('sub');
@@ -46,20 +47,36 @@
     return { name: p[0] || '', qty: p[1] || '', kcal: n(2), p: n(3), c: n(4), f: n(5), fb: n(6), s: n(7) };
   });
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  if (!rows.length) {
-    sub.innerHTML = '<span class="err">This link has no meal in it. Ask ChatGPT to send the sync link again.</span>';
+  var acts = a.split(';').filter(function (x) { return x.trim(); }).map(function (r) {
+    var p = r.split('~');
+    var n = function (i) { var v = parseFloat(p[i]); return isNaN(v) ? 0 : v; };
+    return { name: p[0] || '', min: n(1), kcal: n(2) };
+  });
+  if (!rows.length && !acts.length) {
+    sub.innerHTML = '<span class="err">This link has no food or activity in it. Ask ChatGPT to send the sync link again.</span>';
     list.style.display = 'none';
     document.getElementById('open').style.display = 'none';
     return;
   }
-  var t = { kcal: 0, p: 0, s: 0 };
-  list.innerHTML = rows.map(function (r) {
+  var t = { kcal: 0, p: 0, s: 0 }, burned = 0;
+  var html = rows.map(function (r) {
     t.kcal += r.kcal; t.p += r.p; t.s += r.s;
     return '<div class="row"><div><div class="name">' + esc(r.name) + '</div><div class="meta">' +
       esc([r.qty, 'P ' + r.p + ' · C ' + r.c + ' · F ' + r.f, 'added sugar ' + r.s + ' g'].filter(Boolean).join(' · ')) +
       '</div></div><div class="kcal">' + Math.round(r.kcal) + ' kcal</div></div>';
-  }).join('') + '<div class="row total"><div>Total</div><div>' + Math.round(t.kcal) + ' kcal · ' + Math.round(t.p) + ' g protein</div></div>';
-  sub.textContent = (d ? d + ' · ' : '') + rows.length + ' item' + (rows.length === 1 ? '' : 's');
+  }).join('');
+  if (rows.length) html += '<div class="row total"><div>Food total</div><div>' + Math.round(t.kcal) + ' kcal · ' + Math.round(t.p) + ' g protein</div></div>';
+  html += acts.map(function (x) {
+    burned += x.kcal;
+    return '<div class="row"><div><div class="name">' + esc(x.name) + '</div><div class="meta">' +
+      (x.min ? Math.round(x.min) + ' min · ' : '') + 'activity</div></div><div class="kcal" style="color:var(--olive)">−' +
+      Math.round(x.kcal) + ' kcal</div></div>';
+  }).join('');
+  list.innerHTML = html;
+  var parts = [];
+  if (rows.length) parts.push(rows.length + ' food' + (rows.length === 1 ? '' : 's'));
+  if (acts.length) parts.push(acts.length + ' activit' + (acts.length === 1 ? 'y' : 'ies') + ' · ' + Math.round(burned) + ' kcal burned');
+  sub.textContent = (d ? d + ' · ' : '') + parts.join(' · ');
   var android = /Android/i.test(navigator.userAgent);
   var href = android
     ? 'intent://sync?' + q + '#Intent;scheme=herotime;package=com.jeevan.ember;end'
